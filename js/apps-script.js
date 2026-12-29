@@ -4,7 +4,7 @@ window.APPS_SCRIPT = String.raw`/** SB Stock - penghubung aplikasi dengan spread
 const TAB = { stock: 'Stock', custom: 'Stok Custom', keluar: 'Barang Keluar', kosong: 'Barang Kosong', turnover: 'Turnover', baru: 'Barang Baru', masuk: 'Barang Masuk', log: 'TEMP_LOGS' };
 const STATUS = ['PUBLISH', 'PENDING REVIEW', 'DIHAPUS'];
 const KOLOM = { tgl: 1, toko: 2, sku: 3, nama: 4, kode: 5, harga: 6, rumah: 7, stok: 8, status: 9, id: 10, luna: 11, label: 12 };
-const VERSI = 9; // samakan dengan VERSI_SCRIPT di js/backend.js
+const VERSI = 10; // samakan dengan VERSI_SCRIPT di js/backend.js
 const LEBAR = 12; // jumlah kolom tab Stock dan Stok Custom yang dipakai aplikasi
 const JUDUL_TAMBAHAN = ['STATUS', 'ID', 'IS LUNA', 'IS LABELED'], SUDAH_BELUM = ['Sudah', 'Belum'];
 const JUDUL_MASUK = ['SKU', 'NAMA BARANG', 'KODE', 'HARGA LAMA', 'STOK LAMA', 'HARGA BARU', 'STOK MASUK', 'SUDAH CEK', 'SUDAH UPDATE'];
@@ -134,15 +134,21 @@ function onEdit(e) {
   else if (nama === TAB.stock || nama === TAB.custom) editStok_(e);
 }
 
-/** Label harga perlu dicetak lagi bila stok ditambah atau isi labelnya berubah langsung di spreadsheet. */
+/** Label harga perlu dicetak lagi bila stok ditambah atau isi labelnya (SKU, nama, kode, harga) berubah langsung di spreadsheet.
+    Berlaku juga saat menempel banyak sel sekaligus, kecuali kolom IS LABELED ikut ditempel. */
 function editStok_(e) {
-  const r = e.range, sh = r.getSheet(), k = r.getColumn();
-  if (r.getRow() < 2 || r.getNumRows() > 1 || r.getNumColumns() > 1) return;
-  const naik = k === KOLOM.stok && Number(e.value) > (Number(e.oldValue) || 0);
-  if (!naik && [KOLOM.sku, KOLOM.nama, KOLOM.kode, KOLOM.harga].indexOf(k) < 0) return;
+  const r = e.range, sh = r.getSheet(), dari = r.getColumn(), sampai = dari + r.getNumColumns() - 1;
+  const atas = Math.max(2, r.getRow()), n = Math.min(r.getRow() + r.getNumRows() - 1, sh.getLastRow()) - atas + 1;
+  if (n < 1 || sampai >= KOLOM.label) return;
+  const satu = r.getNumRows() === 1 && dari === sampai;
+  if (satu && e.value !== undefined && e.value === e.oldValue) return;
+  const isiLabel = [KOLOM.sku, KOLOM.nama, KOLOM.kode, KOLOM.harga].some(function (k) { return k >= dari && k <= sampai; });
+  // Google hanya memberi tahu angka lama bila yang diedit satu sel, jadi kenaikan stok hanya bisa dikenali di situ.
+  const naik = satu && dari === KOLOM.stok && Number(e.value) > (Number(e.oldValue) || 0);
+  if (!isiLabel && !naik) return;
   if (sh.getRange(1, KOLOM.label).getValue() !== 'IS LABELED') return;
-  const sel = sh.getRange(r.getRow(), KOLOM.label);
-  if (rapiYa_(sel.getValue()) === 'Sudah') sel.setValue('Belum');
+  const sel = sh.getRange(atas, KOLOM.label, n, 1), v = sel.getValues();
+  if (v.some(function (x) { return rapiYa_(x[0]) === 'Sudah'; })) sel.setValues(v.map(function (x) { return [rapiYa_(x[0]) === 'Sudah' ? 'Belum' : x[0]]; }));
 }
 
 /** SKU yang diketik di Barang Masuk dicari di Stock. Isian yang berubah setelah dicek harus dicek ulang. */
@@ -312,6 +318,7 @@ function jual_(d, trx) {
       x.sh.getRange(x.no, KOLOM.tgl).setNumberFormat(FMT_TGL).setValue(hari);
       x.sh.getRange(x.no, KOLOM.stok).setNumberFormat('0').setValue(x.sisa);
       if (x.custom) x.sh.getRange(x.no, KOLOM.harga).setNumberFormat(FMT_RP).setValue(x.v[5]);
+      if (x.custom) x.sh.getRange(x.no, KOLOM.label).setValue(rapiYa_(x.v[11]));
     });
     gabung.forEach(function (g) { shK.getRange(g.no, 8, 1, 3).setValues([g.isi]); });
     tambahBaris_(shK, blokK, baru, formatKeluar_);
@@ -350,6 +357,7 @@ function daftarBaru_(baru, hari) {
     ada[kunci] = true;
     const p = pernah[kunci];
     if (p) {
+      if (p.v[5] !== x.harga) p.v[11] = 'Belum'; // harga berubah, label perlu dicetak lagi
       p.v[0] = hari; p.v[5] = x.harga; p.v[7] = Math.max(Number(p.v[7]) || 0, x.stok);
       hasil[b.id] = { id: String(p.v[9]), no: p.no, sh: sh, custom: true, v: p.v };
       return;

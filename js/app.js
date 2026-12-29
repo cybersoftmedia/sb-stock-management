@@ -334,8 +334,8 @@
   // Label harga harus dicetak lagi bila stok bertambah atau isi labelnya berubah. Pilihan manual tetap menang.
   function aturLabel() {
     const f = $('#form-barang').elements, s = editAsal, d = bacaForm();
-    const berubah = modeForm === 'ubah' && s.label === 'Sudah' && (nilai(d.stok) > nilai(s.stok) || ['nama', 'sku', 'kode', 'harga'].some(k => String(s[k]).trim() !== String(d[k])));
-    if (!labelManual && modeForm === 'ubah') f.label.value = berubah ? 'Belum' : s.label;
+    const berubah = modeForm !== 'tambah' && s.label === 'Sudah' && (nilai(d.stok) > nilai(s.stok) || ['nama', 'sku', 'kode', 'harga'].some(k => String(s[k]).trim() !== String(d[k])));
+    if (!labelManual && modeForm !== 'tambah') f.label.value = berubah ? 'Belum' : s.label;
     $('#label-info').hidden = !berubah || labelManual;
   }
   function bukaBarang(id, mode) {

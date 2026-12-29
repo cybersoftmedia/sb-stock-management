@@ -1,16 +1,23 @@
 {
-  "versi": "1.2.2",
-  "script": 9,
+  "versi": "1.2.3",
+  "script": 10,
   "berkas": {
-    "index.html": "cb2d68035c8c285135a51b8085e477f44ef92bde79513363c16f1f65c6a817d6",
+    "index.html": "fe74b560b1bac3cbdde71a63bdd74ad8a8265e4a4c5d74169924b9f0d0c39696",
     "css/style.css": "1076603e2ff320dcd5692ef16ba7e7c977a7e36bbec1f951b207fd3508fb1005",
-    "js/app.js": "fd93f7991700f7b4aa4dbdee7af845ff5c722a42209f39a67e02d734a9f8f030",
-    "js/apps-script.js": "08c259d60253b3dc20af443d1e40c8dbf8e519db9ea35dd9d2fb81108a0f6238",
-    "js/backend.js": "6df9e3f9b4314e37fc3aa7e62f7e113d6f49e8487c909e13a404295ae4bb3e69",
+    "js/app.js": "61ff24091e4d826456e96168c0b705d8e3343b0b4884c5e44bbf45c72e0a9df5",
+    "js/apps-script.js": "c896b8d1184af673aca795a10418ef0954390f13f692676ab05deb9865009e57",
+    "js/backend.js": "a6685ec59abfc89e6164041e96a2621507bd504559f954b2a953dbc9f1067e4a",
     "js/pembaruan.js": "36a2be6331babe1290b2a0fcd2164d1f79336c1d8e4a088f4dbf0778f5129e45",
-    "js/versi.js": "1d69198d18b7cb7039137fdabe6211bc5bb4909e875ee34452d2b8d1f58bd16e"
+    "js/versi.js": "1785960afac8532a0d377cb348eb7f9ace66b2f1d47c14bb78b6d5dd6a7248b5"
   },
   "riwayat": [
+    {
+      "versi": "1.2.3",
+      "tanggal": "2026-12-29",
+      "catatan": [
+        "Label kembali ke Belum setiap kali harga berubah, termasuk saat menempel banyak harga di spreadsheet"
+      ]
+    },
     {
       "versi": "1.2.2",
       "tanggal": "2026-12-29",
