@@ -4,18 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.0.0">
+<link rel="stylesheet" href="css/style.css?v=1.2.1">
 </head>
 <body>
+<div class="atas">
+<div id="mode-simulasi" class="simulasi" hidden><b>MODE SIMULASI</b> Hanya untuk uji coba. Yang disimpan di sini tidak masuk ke data toko.</div>
 <header>
   <h1>SB Stock</h1>
   <nav id="nav" aria-label="Menu utama">
     <button data-view="stock">Stock</button>
+    <button data-view="custom">Stok Custom</button>
+    <button data-view="masuk">Barang Masuk</button>
     <button data-view="riwayat">Riwayat</button>
     <button data-view="setelan">Pengaturan</button>
   </nav>
   <div class="head-info"><span id="sync" role="status"></span><button id="btn-muat" class="polos">Muat ulang</button></div>
 </header>
+</div>
 <div id="fatal" class="fatal" hidden></div>
 <main>
   <section id="view-stock">
@@ -24,6 +29,8 @@
       <div id="filter" class="seg" role="group" aria-label="Status barang">
         <button data-f="PUBLISH">Publish</button><button data-f="PENDING REVIEW">Pending review <span id="n-pending" class="count" hidden></span></button><button data-f="DIHAPUS">Dihapus</button>
       </div>
+      <label>Luna <select id="f-luna"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
+      <label>Label <select id="f-label"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
       <button id="btn-tambah">Tambah barang</button>
     </div>
     <p id="info" class="hint"></p>
@@ -31,10 +38,29 @@
     <p id="lagi" class="hint">Memuat barang berikutnya…</p>
   </section>
 
+  <section id="view-custom" hidden>
+    <div class="toolbar">
+      <input id="sc-cari" class="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, atau kode" aria-label="Cari stok custom">
+      <div id="sc-filter" class="seg" role="group" aria-label="Status stok custom"><button data-h="0">Aktif</button><button data-h="1">Dihapus</button></div>
+    </div>
+    <p id="sc-info" class="hint"></p>
+    <div class="kartu"><table id="sc-tabel"></table></div>
+  </section>
+
+  <section id="view-masuk" hidden>
+    <div class="toolbar">
+      <input id="m-cari" class="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, atau kode" aria-label="Cari barang masuk">
+      <button id="m-gabung">Gabungkan ke Stock</button>
+      <button id="m-kosong">Kosongkan Barang Masuk</button>
+    </div>
+    <p id="m-info" class="hint"></p>
+    <div class="kartu"><table id="m-tabel"></table></div>
+  </section>
+
   <section id="view-riwayat" hidden>
     <div class="toolbar">
       <label>Tanggal <input id="r-tgl" type="date"></label>
-      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option></select></label>
+      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option><option>PINDAH KE STOCK</option><option>CEK BARANG MASUK</option><option>GABUNG KE STOCK</option><option>KOSONGKAN BARANG MASUK</option></select></label>
       <label>PIC <select id="r-pic"></select></label>
       <button id="r-semua">Semua tanggal</button>
     </div>
@@ -65,13 +91,23 @@
       <p class="hint">Tersimpan di browser ini. Komputer lain punya daftarnya sendiri.</p>
     </div>
     <div class="kartu blok">
-      <h2>Koneksi spreadsheet</h2>
-      <p id="info-koneksi" class="hint"></p>
-      <form id="form-koneksi" novalidate>
+      <h2>Mode dan koneksi spreadsheet</h2>
+      <p class="hint">Mode Testing untuk latihan dan uji coba. Mode Produksi untuk data toko yang sebenarnya. Berlaku untuk komputer ini saja.</p>
+      <form id="form-koneksi" class="form-koneksi" data-mode="testing" novalidate>
+        <h3>Mode Testing <span class="tanda ya" data-aktif hidden>Sedang dipakai</span></h3>
+        <p class="hint" data-info></p>
         <label>Alamat web app <input id="k-url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <label>Kode akses <input id="k-kode" autocomplete="off" spellcheck="false"></label>
         <p id="err-koneksi" class="err" role="alert"></p>
-        <div><button class="primary" type="submit">Tes dan simpan koneksi</button></div>
+        <div><button class="primary" type="submit">Tes dan simpan koneksi</button> <button type="button" data-pakai="testing">Pindah ke Mode Testing</button></div>
+      </form>
+      <form id="form-produksi" class="form-koneksi" data-mode="produksi" novalidate>
+        <h3>Mode Produksi <span class="tanda ya" data-aktif hidden>Sedang dipakai</span></h3>
+        <p class="hint" data-info></p>
+        <label>Alamat web app <input id="p-url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label>Kode akses <input id="p-kode" autocomplete="off" spellcheck="false"></label>
+        <p id="err-produksi" class="err" role="alert"></p>
+        <div><button class="primary" type="submit">Tes dan simpan koneksi</button> <button type="button" data-pakai="produksi">Pindah ke Mode Produksi</button></div>
       </form>
     </div>
     <div class="kartu blok">
@@ -110,9 +146,15 @@
   </form>
 </div>
 <div id="bar" class="bar" hidden>
-  <span id="bar-teks"></span>
+  <span id="bar-teks" class="bar-teks"></span>
   <button id="bar-kosong" class="polos">Kosongkan</button>
   <button id="bar-lanjut" class="primary">Periksa dan simpan</button>
+</div>
+
+<div id="bar-masuk" class="bar" hidden>
+  <span id="bar-masuk-teks" class="bar-teks"></span>
+  <button id="m-batal" class="polos">Batalkan</button>
+  <button id="m-simpan" class="primary">Simpan</button>
 </div>
 
 <dialog id="dlg-tinjau" aria-labelledby="tinjau-judul">
@@ -139,17 +181,18 @@
   </form>
 </dialog>
 
-<dialog id="dlg-luna" aria-labelledby="luna-judul">
-  <form id="form-luna" novalidate>
-    <h2 id="luna-judul">Sudah diisi di Luna POS?</h2>
-    <p>Centang barang yang sudah diinput di Luna POS. Barisnya menjadi kuning di tab Barang Kosong.</p>
-    <div id="luna-list" class="baris-list"></div>
-    <fieldset id="luna-pic" class="pic"><legend>PIC</legend><div data-pic-list="pl" class="pic-list"></div></fieldset>
-    <p id="err-luna" class="err" role="alert"></p>
-    <div class="dlg-actions"><button type="button" id="luna-kembali" data-close>Kembali</button><button class="primary" type="submit" id="luna-ok"></button></div>
+<dialog id="dlg-masuk" aria-labelledby="masuk-judul">
+  <form id="form-masuk" novalidate>
+    <h2 id="masuk-judul"></h2>
+    <p id="masuk-teks"></p>
+    <div id="masuk-list" class="baris-list"></div>
+    <div id="masuk-lewat" class="awas" hidden></div>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pm" class="pic-list"></div></fieldset>
+    <label id="masuk-sandi-wrap" class="isian">Password admin <input id="masuk-sandi" type="password" autocomplete="off"></label>
+    <p id="err-masuk" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="masuk-ok"></button></div>
   </form>
 </dialog>
-
 <dialog id="dlg-update" aria-labelledby="update-judul">
   <form id="form-update" novalidate>
     <h2 id="update-judul"></h2>
@@ -178,14 +221,18 @@
 <dialog id="dlg-barang" aria-labelledby="barang-judul">
   <form id="form-barang" novalidate>
     <h2 id="barang-judul"></h2>
+    <p id="barang-info" hidden>Lengkapi isian bertanda * supaya sesuai dengan tab Stock. Setelah dipindah, barang menunggu persetujuan admin sebelum bisa dijual.</p>
     <div class="grid">
-      <label class="full">Nama barang <input name="nama" autocomplete="off"></label>
-      <label>SKU <input name="sku" autocomplete="off"></label>
-      <label>Kode <input name="kode" autocomplete="off"></label>
+      <label class="full"><span class="wajib">Nama barang</span> <input name="nama" autocomplete="off"></label>
+      <label><span class="wajib">SKU</span> <input name="sku" autocomplete="off"></label>
+      <label><span class="wajib">Kode</span> <input name="kode" autocomplete="off"></label>
       <label>Toko <input name="toko" autocomplete="off"></label>
-      <label>Harga (Rp) <input name="harga" autocomplete="off"></label>
-      <label>Stok toko <input name="stok" autocomplete="off"></label>
+      <label><span class="wajib">Harga (Rp)</span> <input name="harga" autocomplete="off"></label>
+      <label><span class="wajib">Stok toko</span> <input name="stok" autocomplete="off"></label>
       <label>Stok rumah <input name="rumah" autocomplete="off"></label>
+      <label>Is Luna <select name="luna"><option>Sudah</option><option>Belum</option></select></label>
+      <label>Is Labeled <select name="label"><option>Sudah</option><option>Belum</option></select></label>
+      <p id="label-info" class="hint full" hidden>Is Labeled otomatis menjadi Belum karena stok bertambah atau isi labelnya berubah, jadi label perlu dicetak lagi.</p>
     </div>
     <div id="beda" class="beda"></div>
     <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pb" class="pic-list"></div></fieldset>
@@ -205,10 +252,10 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.0.0"></script>
-<script src="js/versi.js?v=1.0.0"></script>
-<script src="js/pembaruan.js?v=1.0.0"></script>
-<script src="js/backend.js?v=1.0.0"></script>
-<script src="js/app.js?v=1.0.0"></script>
+<script src="js/apps-script.js?v=1.2.1"></script>
+<script src="js/versi.js?v=1.2.1"></script>
+<script src="js/pembaruan.js?v=1.2.1"></script>
+<script src="js/backend.js?v=1.2.1"></script>
+<script src="js/app.js?v=1.2.1"></script>
 </body>
 </html>

@@ -5,10 +5,13 @@
   'use strict';
   const RETENSI_HARI = 365;
   const KUNCI_SETELAN = 'sb-stock-setelan', KUNCI_GAGAL = 'sb-stock-belum-pasti';
-  const FIELD = ['id', 'tgl', 'toko', 'sku', 'nama', 'kode', 'harga', 'rumah', 'stok', 'status'];
-  const VERSI_SCRIPT = 7, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_CUSTOM = 6; // samakan dengan VERSI di js/apps-script.js
+  const FIELD = ['id', 'tgl', 'toko', 'sku', 'nama', 'kode', 'harga', 'rumah', 'stok', 'status', 'luna', 'label', 'tab']; // tab: 1 bila dari Stok Custom
+  const VERSI_SCRIPT = 9, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 9; // samakan dengan VERSI di js/apps-script.js
   const SCRIPT_LAMA = 'Belum disimpan. Script di spreadsheet masih versi lama. Minta admin memperbaruinya: Pengaturan, bagian Memperbarui script.';
   let versiScript = 0;
+  /* Mode testing (simulasi) dan produksi punya koneksi, salinan stok, dan riwayat sendiri-sendiri, supaya datanya tidak pernah bercampur. */
+  const MODE = ['testing', 'produksi'];
+  const akhiran = () => setelan.mode === 'produksi' ? '-produksi' : '', kunciGagal = () => KUNCI_GAGAL + akhiran();
   let idb = null, stok = [], sidik = '', versiTulis = 0, setelan = null;
 
   const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -18,7 +21,7 @@
 
   function openIdb() {
     return new Promise((ok, no) => {
-      const r = indexedDB.open('sb-stock', 2);
+      const r = indexedDB.open('sb-stock' + akhiran(), 2);
       r.onupgradeneeded = e => {
         if (e.oldVersion < 1) {
           r.result.createObjectStore('kv');
@@ -57,8 +60,9 @@
     } catch {
       throw new GagalJaringan(navigator.onLine ? 'Spreadsheet tidak menjawab.' : 'Internet terputus.');
     }
-    versiScript = j.versi || 1;
-    if (!j.ok) throw new Error(versiScript < VERSI_SCRIPT && /tidak dikenal|belum disiapkan/.test(j.pesan) ? 'Script di spreadsheet masih versi lama. Perbarui lewat Pengaturan, bagian Memperbarui script.' : j.pesan);
+    const versi = j.versi || 1;
+    if (s === setelan) versiScript = versi;
+    if (!j.ok) throw new Error(versi < VERSI_SCRIPT && /tidak dikenal|belum disiapkan/.test(j.pesan) ? 'Script di spreadsheet masih versi lama. Perbarui lewat Pengaturan, bagian Memperbarui script.' : j.pesan);
     return j.data;
   }
 
@@ -67,18 +71,18 @@
   async function tulis(aksi, data) {
     // Script lama mengabaikan tanggal koreksi tetapi tetap menyimpan, jadi versinya harus dicek sebelum mengirim.
     // Aksi lain tetap jalan dengan script lama selama susunan kolomnya masih cocok (dicek oleh 'tes').
-    const perlu = aksi === 'koreksi' ? VERSI_KOREKSI : data.baru ? VERSI_CUSTOM : 0;
+    const perlu = aksi === 'koreksi' ? VERSI_KOREKSI : /Masuk$/.test(aksi) ? VERSI_MASUK : data.baru || ['tambah', 'ubah', 'pindah', 'status'].includes(aksi) ? VERSI_KOLOM : 0;
     if (versiScript < Math.max(perlu, VERSI_KOREKSI)) {
       await panggil('tes', {});
       if (versiScript < perlu) throw new Error(SCRIPT_LAMA);
     }
     let trx = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
     const isi = JSON.stringify([setelan.url, aksi, data]);
-    const gagal = baca(KUNCI_GAGAL);
+    const gagal = baca(kunciGagal());
     if (gagal && gagal.isi === isi) trx = gagal.trx;
     else if (gagal && JSON.parse(gagal.isi)[0] === setelan.url) {
       const c = await panggil('cek', { trx: gagal.trx });
-      localStorage.removeItem(KUNCI_GAGAL);
+      localStorage.removeItem(kunciGagal());
       if (c.tersimpan) {
         const [, aksiLama, dataLama] = JSON.parse(gagal.isi);
         await catat(aksiLama, c.tersimpan.hasil, dataLama, gagal.trx);
@@ -91,11 +95,11 @@
       for (let ke = 0; ; ke++) {
         try {
           const h = await panggil(aksi, data, trx);
-          localStorage.removeItem(KUNCI_GAGAL);
+          localStorage.removeItem(kunciGagal());
           return { h, trx };
         } catch (e) {
-          if (!(e instanceof GagalJaringan)) { localStorage.removeItem(KUNCI_GAGAL); throw e; }
-          localStorage.setItem(KUNCI_GAGAL, JSON.stringify({ trx, isi }));
+          if (!(e instanceof GagalJaringan)) { localStorage.removeItem(kunciGagal()); throw e; }
+          localStorage.setItem(kunciGagal(), JSON.stringify({ trx, isi }));
           if (ke === 2) throw new Error(e.message + ' Belum pasti tersimpan. Tekan simpan lagi tanpa mengubah isian; data tidak akan tercatat dua kali.');
           await tunggu(1500 * (ke + 1));
         }
@@ -106,7 +110,8 @@
   const BULAN = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, Mei: 5, Jun: 6, Jul: 7, Agu: 8, Sept: 9, Okt: 10, Nov: 11, Des: 12 };
   const isoTgl = t => { if (!t) return null; const [d, b, y] = t.split(' '); return `${y}-${String(BULAN[b]).padStart(2, '0')}-${d.padStart(2, '0')}`; };
   const uang = n => 'Rp' + (n || 0).toLocaleString('id-ID');
-  const JENIS = { jual: 'TERJUAL', koreksi: 'KOREKSI', kosong: 'BARANG KOSONG', luna: 'LUNA POS', tambah: 'TAMBAH', ubah: 'UBAH' };
+  const JENIS = { jual: 'TERJUAL', koreksi: 'KOREKSI', kosong: 'BARANG KOSONG', pindah: 'PINDAH KE STOCK', tambah: 'TAMBAH', ubah: 'UBAH',
+    cekMasuk: 'CEK BARANG MASUK', gabungMasuk: 'GABUNG KE STOCK', kosongkanMasuk: 'KOSONGKAN BARANG MASUK' };
   const jenisDari = (aksi, d) => JENIS[aksi] || (d.status === 'DIHAPUS' ? 'HAPUS' : 'PULIHKAN');
 
   /* Menyusun satu catatan riwayat dari hasil (h) dan data kiriman (d). Dipakai untuk penyimpanan yang baru terjadi
@@ -115,7 +120,7 @@
     const isi = (ringkas, detail) => ({ ringkas, detail: { trx, ...detail } });
     if (jenis === 'TERJUAL') return isi(h.map(x => x.nama + ' x' + x.qty).join(', '), {
       total: d.total, items: h.map(({ id, nama, qty, tgl }) => ({ id, nama, qty, tgl: isoTgl(tgl) })),
-      baris: h.map(x => x.nama + (x.baru ? ': barang baru, stok ' : ': stok ') + x.dari + ' → ' + x.sisa)
+      baris: h.map(x => x.nama + (x.baru ? ': barang custom baru, stok ' : ': stok ') + x.dari + ' → ' + x.sisa)
     });
     if (jenis === 'KOREKSI') {
       const nama = [], baris = [];
@@ -129,15 +134,17 @@
       if (d.alasan) baris.push('Alasan: ' + d.alasan);
       return isi(d.tercatat ? nama.join(', ') || 'Total penjualan' : ringkasan, {
         asal: h.asal, total: h.total, tgl: isoTgl(h.tgl), items: h.items.map(({ id, nama, qty, tgl }) => ({ id, nama, qty, tgl: isoTgl(tgl) })),
-        pindahKosong: h.items.filter(x => x.kosong).map(x => ({ id: x.id, dari: x.tglLama, ke: x.tgl })), baris
+        baris
       });
     }
-    if (jenis === 'BARANG KOSONG') return Array.isArray(h) ? isi(h.map(x => x.nama + ' (sisa ' + x.sisa + ')').join(', '), { kosong: h })
+    if (/MASUK$|^GABUNG/.test(jenis) && Array.isArray(h.baris)) return isi(h.baris.length + ' barang', { baris: h.baris });
+    if (jenis === 'BARANG KOSONG') return Array.isArray(h) ? isi(h.map(x => x.nama + ' (sisa ' + x.sisa + ')').join(', '), {})
       : isi(ringkasan || d.ids.map(id => { const s = stok.find(x => x.id === id); return s ? s.nama + ' (sisa ' + s.stok + ')' : id; }).join(', '), {});
-    if (jenis === 'LUNA POS' && d.items) return isi(d.items.map(x => x.nama).join(', '), {
-      luna: d.items.map(({ id, tgl, luna }) => ({ id, tgl, luna })), baris: d.items.map(x => x.nama + (x.luna ? ': sudah di Luna' : ': belum di Luna'))
+    if (jenis === 'LUNA POS' && d.items) return isi(d.items.map(x => x.nama).join(', '), { // jenis lama, sekarang memakai kolom IS LUNA
+      baris: d.items.map(x => x.nama + (x.luna ? ': sudah di Luna' : ': belum di Luna'))
     });
     if (jenis === 'TAMBAH' && d.isi) return isi(d.isi.nama, { baris: ['Stok awal ' + d.isi.stok + ', menunggu persetujuan admin'] });
+    if (jenis === 'PINDAH KE STOCK' && d.isi) return isi(d.isi.nama, { baris: ['Dipindahkan dari Stok Custom, menunggu persetujuan admin'] });
     if (jenis === 'UBAH' && d.beda) return isi(keObjek(h).nama, { baris: d.beda });
     if (d.status) return isi(keObjek(h).nama, { baris: ['Status: ' + d.status].concat(d.alasan ? ['Alasan: ' + d.alasan] : []) });
     return isi(ringkasan, {});
@@ -184,10 +191,22 @@
     await catat(aksi, h, data, trx);
   }
 
+  function susunSetelan(s) {
+    const k = m => ({ url: '', kode: '', sheet: null, ...s.koneksi?.[m] });
+    const koneksi = { testing: k('testing'), produksi: k('produksi') };
+    if (!s.koneksi && s.url) koneksi.testing = { url: s.url, kode: s.kode || '', sheet: s.sheet || null }; // setelan sebelum ada mode
+    return { mode: MODE.includes(s.mode) ? s.mode : 'testing', koneksi, pic: Array.isArray(s.pic) ? s.pic : [],
+      get url() { return this.koneksi[this.mode].url; }, get kode() { return this.koneksi[this.mode].kode; }, get sheet() { return this.koneksi[this.mode].sheet; } };
+  }
+  // Digabung dengan isi terakhir, karena tab lain bisa sudah mengubah bagian yang lain.
+  function simpanSetelan(ubah) {
+    const { mode, koneksi, pic } = susunSetelan(baca(KUNCI_SETELAN) || {});
+    localStorage.setItem(KUNCI_SETELAN, JSON.stringify({ mode, koneksi, pic, ...ubah({ mode, koneksi, pic }) }));
+  }
+
   const Backend = window.Backend = {
     async init() {
-      const s = baca(KUNCI_SETELAN) || {};
-      setelan = { url: s.url || '', kode: s.kode || '', pic: Array.isArray(s.pic) ? s.pic : [], sheet: s.sheet || null };
+      setelan = susunSetelan(baca(KUNCI_SETELAN) || {});
       idb = await openIdb();
       const c = await req(idb.transaction('kv').objectStore('kv').get('stok'));
       if (c && c.url === setelan.url) { stok = c.stok; sidik = c.sidik; }
@@ -218,14 +237,22 @@
       return jalanRiwayat ||= ambilRiwayat().then(b => { if (!riwayatBersama) return kursorRiwayat().then(k => { riwayatBersama = !!k; return true; }); return b; }).finally(() => { jalanRiwayat = null; });
     },
 
-    simpanPic(pic) { setelan.pic = pic; localStorage.setItem(KUNCI_SETELAN, JSON.stringify(setelan)); },
-    async sambungkan(url, kode) {
+    simpanPic(pic) { setelan.pic = pic; simpanSetelan(() => ({ pic })); },
+    async sambungkan(url, kode, mode = setelan.mode) {
+      const lain = MODE.find(m => m !== mode), kl = setelan.koneksi[lain], nama = { testing: 'Testing', produksi: 'Produksi' }[lain];
+      const sama = () => new Error(`Spreadsheet ini sudah dipakai untuk Mode ${nama}. Kedua mode harus memakai spreadsheet yang berbeda.`);
+      if (url === kl.url) throw sama();
       const sheet = await panggil('tes', {}, null, { url, kode });
-      if (url !== setelan.url) { stok = []; sidik = ''; }
-      if (url !== setelan.url) riwayatBersama = false;
-      Object.assign(setelan, { url, kode, sheet });
-      localStorage.setItem(KUNCI_SETELAN, JSON.stringify(setelan));
+      if (kl.sheet?.url && sheet.url === kl.sheet.url) throw sama();
+      if (mode === setelan.mode && url !== setelan.url) { stok = []; sidik = ''; riwayatBersama = false; versiScript = 0; }
+      setelan.koneksi[mode] = { url, kode, sheet };
+      simpanSetelan(s => ({ koneksi: { ...s.koneksi, [mode]: setelan.koneksi[mode] } }));
       return sheet;
+    },
+    /* Berlaku setelah halaman dimuat ulang, supaya tidak ada sisa data dari mode sebelumnya. */
+    gantiMode(mode) {
+      if (!setelan.koneksi[mode].sheet) throw new Error('Isi dan simpan dulu koneksi untuk mode ini.');
+      simpanSetelan(() => ({ mode }));
     },
 
     /* true bila ada data baru. Hasil dibuang bila ada penyimpanan yang berjalan bersamaan, karena bisa sudah usang. */
@@ -241,8 +268,7 @@
     async jual({ pic, items, total, setuju, baru }) {
       const data = { pic, items, total, setuju, ...(baru?.length && { baru }) }, { h, trx } = await tulis('jual', data);
       if (h.kurang) { await terapkan(h.kurang); return h; }
-      await terapkan(h.map(({ id, sisa, tgl, baru, nama, harga }) => baru
-        ? { id, tgl, toko: '', sku: '', nama, kode: '', harga, rumah: '', stok: sisa, status: 'PUBLISH' } : { id, stok: sisa, tgl }));
+      await terapkan(h.map(({ id, sisa, tgl, baris }) => baris ? keObjek(baris) : { id, stok: sisa, tgl }));
       await catat('jual', h, data, trx);
       return { hasil: h, trx };
     },
@@ -253,19 +279,19 @@
       if (!h.kurang) await catat('koreksi', h, data, trx);
       return h;
     },
-    /* Mengembalikan rincian barang yang masuk ke Barang Kosong, atau null bila script di spreadsheet masih lama. */
-    async tandaiKosong({ pic, ids }) {
-      const data = { pic, ids }, { h, trx } = await tulis('kosong', data);
+    async tandaiKosong(data) {
+      const { h, trx } = await tulis('kosong', data);
       await catat('kosong', h, data, trx);
-      return Array.isArray(h) ? h : null;
     },
-    async tandaiLuna({ pic, items }) {
-      const data = { pic, items: items.map(({ id, tgl, sku, nama, luna }) => ({ id, tgl, sku, nama, luna })) };
-      const { h, trx } = await tulis('luna', data);
-      await catat('luna', h, data, trx);
+    masuk: () => panggil('masuk', {}),
+    async simpanMasuk(aksi, data) {
+      const { h, trx } = await tulis(aksi, data);
+      await catat(aksi, h, data, trx);
+      return h;
     },
     tambah: data => ubahStok('tambah', data),
     ubah: data => ubahStok('ubah', data),
+    pindah: data => ubahStok('pindah', data),
     setStatus: data => ubahStok('status', data)
   };
 })();

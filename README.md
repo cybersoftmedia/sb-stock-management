@@ -5,8 +5,15 @@ Aplikasi stok berbasis HTML dengan Google Spreadsheet sebagai database. Tidak pe
 ## Memasang
 
 1. Unduh ZIP repo ini, ekstrak, lalu simpan foldernya di tempat tetap. Setelan tersimpan di browser, bukan di folder ini. Riwayat diambil dari tab `TEMP_LOGS` di spreadsheet.
-2. Buka `index.html`, masuk ke **Pengaturan**, lalu ikuti **Cara menghubungkan**.
+2. Buka `index.html`. Aplikasi mulai dalam **Mode Testing** (simulasi, ada pita kuning di atas). Masuk ke **Pengaturan**, lalu ikuti **Cara menghubungkan**. Mode Testing dan Mode Produksi memakai spreadsheet yang berbeda dan bisa diganti kapan saja di Pengaturan.
 3. Tambahkan nama PIC di **Pengaturan**.
+
+## Barang Masuk
+
+1. Isi tab **Barang Masuk** di spreadsheet: SKU, harga baru, dan stok masuk. Nama, kode, harga lama, dan stok lama terisi sendiri bila SKU ada di tab Stock.
+2. Karyawan menghitung barang, lalu mencentang yang cocok di menu **Barang Masuk**.
+3. Admin menekan **Gabungkan ke Stock**. Hanya baris yang sudah dicek dan belum digabungkan yang diproses.
+4. Setelah diperiksa, admin menekan **Kosongkan Barang Masuk**.
 
 ## Memperbarui
 

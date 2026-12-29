@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const SANDI_ADMIN = '1234567890!'; // password tab Pengaturan
+  const SANDI_ADMIN = '1234567890!'; // password Pengaturan dan tombol admin di Barang Masuk
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,8 +18,7 @@
   let totalManual = null;       // null = ikut hitungan otomatis
   let nota = null;              // penjualan yang baru disimpan
   let koreksi = null;           // penjualan yang sedang dikoreksi
-  let luna = null;              // barang di popup Luna: { pic, items }, pic null berarti harus dipilih
-  let editId = null, editAsal = null, statusAksi = null, sibuk = false;
+  let editId = null, editAsal = null, modeForm = 'tambah', labelManual = false, statusAksi = null, sibuk = false;
 
   const byId = id => custom.get(id) || Backend.stock().find(s => s.id === id);
 
@@ -48,7 +47,7 @@
     muat.jalan = true; sync('Memuat stok…', true);
     try {
       const baru = await Backend.muat();
-      muatTerakhir = Date.now(); renderVersi(); muatRiwayat();
+      muatTerakhir = Date.now(); renderVersi(); muatRiwayat(); muatMasuk();
       if (!sibuk) sync('Diperbarui ' + new Date().toTimeString().slice(0, 5));
       if (baru) { for (const id of pilih.keys()) if (byId(id)?.status !== 'PUBLISH') pilih.delete(id); renderSemua(); segarkanDialog(); }
     } catch (e) { if (!sibuk) sync('Stok gagal dimuat'); if (manual) toast(e.message); }
@@ -59,6 +58,7 @@
   function segarkanDialog() {
     if ($('#dlg-tinjau').open) { if (pilih.size) renderTinjau(); else { $('#dlg-tinjau').close(); toast('Barang yang dipilih sudah tidak bisa dijual.'); } }
     if ($('#dlg-koreksi').open) renderKoreksi();
+    if ($('#dlg-barang').open) segarkanForm();
   }
 
   const ambilPic = name => $(`input[name="${name}"]:checked`)?.value || '';
@@ -93,7 +93,8 @@
   /* ---------- Stock ---------- */
   function cariBarang() {
     const kata = $('#cari').value.toLowerCase().split(/\s+/).filter(Boolean);
-    return Backend.stock().filter(s => s.status === filter && kata.every(k => (s.nama + ' ' + s.sku + ' ' + s.kode).toLowerCase().includes(k)));
+    const luna = $('#f-luna').value, label = $('#f-label').value;
+    return Backend.stock().filter(s => !s.tab && s.status === filter && (!luna || s.luna === luna) && (!label || s.label === label) && kata.every(k => (s.nama + ' ' + s.sku + ' ' + s.kode).toLowerCase().includes(k)));
   }
   function isiStok(s) {
     const q = pilih.get(s.id), stok = s.stok === '' ? '-' : s.stok;
@@ -103,10 +104,11 @@
     const q = pilih.get(s.id) || 0;
     return [q ? 'dipilih' : '', nilai(s.stok) - q <= 0 ? 'habis' : ''].join(' ').trim();
   }
+  const tanda = s => s.custom ? '' : `<span class="tanda${s.luna === 'Sudah' ? ' ya' : ''}">Luna ${s.luna === 'Sudah' ? 'sudah' : 'belum'}</span><span class="tanda${s.label === 'Sudah' ? ' ya' : ''}">Label ${s.label === 'Sudah' ? 'sudah' : 'belum'}</span>`;
   function barisHtml(s) {
     const jual = filter === 'PUBLISH', aksi = s.custom ? [['revisi', 'Revisi']] : filter === 'DIHAPUS' ? [['pulih', 'Pulihkan']] : [['ubah', 'Ubah'], ['hapus', 'Hapus']];
     return `<tr data-id="${s.id}" class="${kelasBaris(s)}">
-          <td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || (s.custom ? 'Barang baru, belum terdaftar' : 'Tanpa SKU'))}</small></td>
+          <td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || (s.custom ? 'Barang custom' : 'Tanpa SKU'))}</small>${tanda(s)}</td>
           <td class="tgl">${esc(s.tgl)}</td><td class="num harga">${esc(teksHarga(s.harga))}</td><td class="num stok">${isiStok(s)}</td>
           ${jual ? `<td class="num jual">${qtyHtml(s.id, pilih.get(s.id), s.nama)}</td>` : ''}
           <td class="aksi">${aksi.map(([a, t]) => `<button class="polos" data-aksi="${a}">${t}</button>`).join('')}</td></tr>`;
@@ -119,7 +121,7 @@
     $('#lagi').hidden = tampil.length <= batas;
   }
   function renderTabel() {
-    const pending = Backend.stock().filter(s => s.status === 'PENDING REVIEW').length;
+    const pending = Backend.stock().filter(s => !s.tab && s.status === 'PENDING REVIEW').length;
     $('#n-pending').hidden = !pending; $('#n-pending').textContent = pending;
     $$('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
     tampil = cariBarang();
@@ -152,7 +154,7 @@
     $('#bar-teks').textContent = `${pilih.size} barang, ${pcs} pcs`;
   }
 
-  /* ---------- Barang custom: belum terdaftar, didaftarkan bersama penjualannya ---------- */
+  /* ---------- Barang custom: belum terdaftar, masuk ke tab Stok Custom bersama penjualannya ---------- */
   const rapi = s => s.trim().replace(/\s+/g, ' ');
   function isiCustom(x) {
     $('#c-nama').value = x?.nama ?? ''; $('#c-harga').value = x ? rp(x.harga) : ''; $('#c-qty').value = x ? pilih.get(x.id) || 1 : 1;
@@ -167,7 +169,7 @@
     err.textContent = !nama ? 'Isi nama barang.' : /^[=+]/.test(nama) ? 'Nama tidak boleh diawali tanda = atau +.' : harga === null ? 'Isi harga.' : !qty ? 'Isi jumlah terjual.'
       : [...custom.values()].some(x => x.id !== revisiId && sama(x)) ? 'Barang ini sudah ditambahkan. Ubah jumlahnya di daftar.' : '';
     if (err.textContent) { $(!nama ? '#c-nama' : harga === null ? '#c-harga' : !qty ? '#c-qty' : '#c-nama').focus(); return; }
-    if (Backend.stock().some(x => x.status === 'PUBLISH' && sama(x))) {
+    if (Backend.stock().some(x => !x.tab && x.status === 'PUBLISH' && sama(x))) {
       $('#cari').value = nama; batas = 50; renderTabel();
       err.textContent = 'Barang ini sudah terdaftar. Isi jumlah terjualnya di daftar.';
       return;
@@ -193,14 +195,20 @@
   function renderTinjau() {
     $('#tinjau-list').innerHTML = [...pilih].map(([id, q]) => {
       const s = byId(id), stok = nilai(s.stok);
-      return `<div class="baris ${q > stok ? 'minus' : ''}"><b>${esc(s.nama)}</b><span class="num besar">${q}</span>
-        <span class="hint">${s.custom ? 'Barang baru, akan didaftarkan. ' : ''}Stok ${stok} → ${stok - q}</span><span class="num hint">${esc(nilai(s.harga) ? rp(s.harga * q) : teksHarga(s.harga))}</span></div>`;
+      return `<div class="baris ${q > stok ? 'minus' : ''}"><b>${esc(s.nama)}</b><span class="num besar">${q}</span><button type="button" class="polos buang" data-buang="${esc(id)}" aria-label="Hapus ${esc(s.nama)}">Hapus</button>
+        <span class="hint">${s.custom ? 'Masuk ke Stok Custom. ' : ''}Stok ${stok} → ${stok - q}</span><span class="num hint">${esc(nilai(s.harga) ? rp(s.harga * q) : teksHarga(s.harga))}</span></div>`;
     }).join('');
     const kurang = kurangStok().length;
     $('#tinjau-kurang').hidden = !kurang;
     $('#tinjau-kurang').textContent = `${kurang} barang melebihi stok tercatat. Pastikan barangnya memang ada. Bila tetap disimpan, stoknya menjadi minus supaya admin tahu angkanya perlu diperbaiki.`;
     $('#tinjau-ok').textContent = kurang ? 'Tetap simpan' : 'Simpan';
     renderTotal();
+  }
+  function buangTinjau(id) {
+    pilih.delete(id); custom.delete(id); totalManual = null;
+    renderTabel();
+    if (!pilih.size) { $('#dlg-tinjau').close(); return; }
+    renderTinjau(); $('#err-tinjau').textContent = ''; $('#tinjau-list button').focus();
   }
   async function simpanJual(e) {
     e.preventDefault();
@@ -231,11 +239,9 @@
   async function simpanSisa(e) {
     e.preventDefault();
     const ids = idCentang();
-    let masuk = null;
-    if (ids.length && !await simpan('#err-sisa', async () => { masuk = await Backend.tandaiKosong({ pic: nota.pic, ids }); })) return;
+    if (ids.length && !await simpan('#err-sisa', () => Backend.tandaiKosong({ pic: nota.pic, ids }))) return;
     $('#dlg-sisa').close(); renderRiwayat();
-    if (masuk) { bukaLuna(masuk, nota.pic); return; }
-    if (ids.length) toast(ids.length + ' barang masuk ke Barang Kosong. Tanda Luna perlu script versi baru.');
+    if (ids.length) toast(ids.length + ' barang masuk ke Barang Kosong.');
     $('#cari').focus();
   }
 
@@ -298,7 +304,8 @@
   }
 
   /* ---------- Tambah, ubah, hapus ---------- */
-  const LABEL = { nama: 'Nama', sku: 'SKU', kode: 'Kode', toko: 'Toko', harga: 'Harga', stok: 'Stok toko', rumah: 'Stok rumah' };
+  const LABEL = { nama: 'Nama', sku: 'SKU', kode: 'Kode', toko: 'Toko', harga: 'Harga', stok: 'Stok toko', rumah: 'Stok rumah', luna: 'Is Luna', label: 'Is Labeled' };
+  const WAJIB_STOCK = ['nama', 'sku', 'kode', 'harga', 'stok'];
   // "45.000" menjadi angka, "45000/30000" tetap teks.
   function nilaiIsian(k, t) {
     if (k === 'harga') { const a = t.replace(/^Rp\s*/i, ''); return /^\d+$|^\d{1,3}(\.\d{3})+$/.test(a) ? angka(a) : t; }
@@ -315,48 +322,68 @@
     return Object.keys(LABEL).filter(k => String(s[k]).trim() !== String(d[k]));
   }
   function hitungBeda() {
-    if (!editId) return [];
+    if (modeForm !== 'ubah') return [];
     const s = editAsal, d = bacaForm(), t = x => x === '' ? '(kosong)' : x;
     return kunciBeda().map(k => `${LABEL[k]}: ${t(s[k])} → ${t(d[k])}`);
   }
   function renderBeda() {
     const b = hitungBeda();
     $('#beda').innerHTML = b.length ? '<b>Yang akan berubah</b><br>' + b.map(esc).join('<br>') : '';
-    if (editId) $('#barang-ok').textContent = b.length ? `Simpan ${b.length} perubahan` : 'Simpan perubahan';
+    if (modeForm === 'ubah') $('#barang-ok').textContent = b.length ? `Simpan ${b.length} perubahan` : 'Simpan perubahan';
   }
-  function bukaBarang(id) {
-    editId = id;
-    editAsal = id ? { ...byId(id) } : null; // nilai saat formulir dibuka, bukan nilai yang mungkin masuk belakangan
-    const s = editAsal || {}, f = $('#form-barang').elements;
-    Object.keys(LABEL).forEach(k => { f[k].value = s[k] ?? ''; });
-    $('#barang-judul').textContent = id ? 'Ubah barang' : 'Tambah barang baru';
-    $('#barang-ok').textContent = 'Kirim untuk review';
-    renderBeda(); bukaDialog('#dlg-barang');
+  // Label harga harus dicetak lagi bila stok bertambah atau isi labelnya berubah. Pilihan manual tetap menang.
+  function aturLabel() {
+    const f = $('#form-barang').elements, s = editAsal, d = bacaForm();
+    const berubah = modeForm === 'ubah' && s.label === 'Sudah' && (nilai(d.stok) > nilai(s.stok) || ['nama', 'sku', 'kode', 'harga'].some(k => String(s[k]).trim() !== String(d[k])));
+    if (!labelManual && modeForm === 'ubah') f.label.value = berubah ? 'Belum' : s.label;
+    $('#label-info').hidden = !berubah || labelManual;
+  }
+  function bukaBarang(id, mode) {
+    editId = id; modeForm = mode || (id ? 'ubah' : 'tambah'); labelManual = false;
+    // nilai saat formulir dibuka, bukan nilai yang mungkin masuk belakangan
+    editAsal = id ? { ...byId(id) } : {};
+    for (const k of ['luna', 'label']) editAsal[k] = editAsal[k] || 'Belum';
+    const f = $('#form-barang').elements;
+    Object.keys(LABEL).forEach(k => { f[k].value = editAsal[k] ?? ''; });
+    $('#barang-judul').textContent = { tambah: 'Tambah barang baru', ubah: 'Ubah barang', pindah: 'Pindahkan ke Stock' }[modeForm];
+    $('#barang-info').hidden = modeForm !== 'pindah';
+    $('#form-barang').classList.toggle('pindah', modeForm === 'pindah');
+    $('#barang-ok').textContent = modeForm === 'pindah' ? 'Pindahkan ke Stock' : 'Kirim untuk review';
+    aturLabel(); renderBeda(); bukaDialog('#dlg-barang');
+  }
+  // Isian yang belum disentuh mengikuti data terbaru. Yang sedang diubah pengguna dibiarkan dan tetap diperiksa saat disimpan.
+  function segarkanForm() {
+    const kini = editId && byId(editId); if (!kini) return;
+    const f = $('#form-barang').elements, beda = modeForm === 'ubah' ? kunciBeda() : Object.keys(LABEL).filter(k => f[k].value.trim() !== String(editAsal[k] ?? '').trim());
+    for (const k of Object.keys(LABEL)) if (!beda.includes(k)) { editAsal[k] = kini[k]; f[k].value = kini[k] ?? ''; }
+    aturLabel(); renderBeda();
   }
   async function simpanBarang(e) {
     e.preventDefault();
     const data = bacaForm(), pic = ambilPic('pb'), beda = hitungBeda(), err = $('#err-barang');
-    const kunci = editId ? kunciBeda() : Object.keys(LABEL);
+    const kunci = modeForm === 'ubah' ? kunciBeda() : Object.keys(LABEL);
     if (!data.nama) { err.textContent = 'Nama barang wajib diisi.'; return; }
-    if (editId && !beda.length) { err.textContent = 'Belum ada yang diubah.'; return; }
+    const kurang = modeForm === 'pindah' ? WAJIB_STOCK.filter(k => data[k] === '') : [];
+    if (kurang.length) { err.textContent = 'Lengkapi dulu: ' + kurang.map(k => LABEL[k]).join(', ') + '.'; $('#form-barang').elements[kurang[0]].focus(); return; }
+    if (modeForm === 'ubah' && !beda.length) { err.textContent = 'Belum ada yang diubah.'; return; }
     for (const k of ['stok', 'rumah']) if (kunci.includes(k) && data[k] !== '' && typeof data[k] !== 'number') { err.textContent = LABEL[k] + ' harus berupa angka.'; return; }
     if (kunci.includes('stok') && data.stok === '') { err.textContent = 'Stok toko wajib diisi.'; return; }
     if (!pic) { err.textContent = 'Pilih PIC terlebih dahulu.'; return; }
     const isi = Object.fromEntries(kunci.map(k => [k, data[k]]));
-    const ok = await simpan('#err-barang', () => editId
-      ? Backend.ubah({ pic, id: editId, isi, awal: Object.fromEntries(kunci.map(k => [k, editAsal[k]])), beda })
-      : Backend.tambah({ pic, isi }));
+    const awal = Object.fromEntries(kunci.map(k => [k, editAsal[k] ?? '']));
+    const ok = await simpan('#err-barang', () => modeForm === 'ubah' ? Backend.ubah({ pic, id: editId, isi, awal, beda })
+      : modeForm === 'pindah' ? Backend.pindah({ pic, id: editId, isi, awal }) : Backend.tambah({ pic, isi }));
     if (!ok) return;
     $('#dlg-barang').close();
-    if (!editId) { filter = 'PENDING REVIEW'; $('#cari').value = ''; }
-    toast(editId ? 'Perubahan tersimpan.' : 'Barang masuk ke Pending review.');
+    if (modeForm === 'tambah') { filter = 'PENDING REVIEW'; $('#cari').value = $('#f-luna').value = $('#f-label').value = ''; }
+    toast({ tambah: 'Barang masuk ke Pending review.', ubah: 'Perubahan tersimpan.', pindah: 'Barang pindah ke Stock dan menunggu review admin.' }[modeForm]);
     renderSemua();
   }
   function bukaStatus(id, aksi) {
-    const hapus = aksi === 'hapus';
-    statusAksi = { id, status: hapus ? 'DIHAPUS' : 'PENDING REVIEW' };
+    const hapus = aksi === 'hapus', tabCustom = byId(id).tab;
+    statusAksi = { id, status: hapus ? 'DIHAPUS' : tabCustom ? 'PUBLISH' : 'PENDING REVIEW' };
     $('#status-judul').textContent = hapus ? 'Hapus barang?' : 'Pulihkan barang?';
-    $('#status-teks').textContent = byId(id).nama + (hapus ? ' disembunyikan dari aplikasi. Barisnya tetap ada di spreadsheet dan bisa dipulihkan.' : ' akan masuk ke Pending review dan menunggu persetujuan admin.');
+    $('#status-teks').textContent = byId(id).nama + (hapus ? ' disembunyikan dari aplikasi. Barisnya tetap ada di spreadsheet dan bisa dipulihkan.' : tabCustom ? ' akan tampil lagi di Stok Custom.' : ' akan masuk ke Pending review dan menunggu persetujuan admin.');
     $('#status-ok').textContent = hapus ? 'Hapus' : 'Pulihkan';
     $('#alasan-wrap').hidden = !hapus; $('#alasan').value = '';
     bukaDialog('#dlg-status');
@@ -371,47 +398,111 @@
     $('#dlg-status').close(); toast('Status barang tersimpan.'); renderSemua();
   }
 
-  /* ---------- Tanda Luna POS ---------- */
-  // Status Luna terakhir untuk tiap barang yang pernah masuk Barang Kosong, disusun dari riwayat.
-  // Barang dan tanggal yang sama memakai satu baris di spreadsheet, jadi statusnya juga satu.
-  function keadaanKosong(semua) {
-    const baris = new Map(), perTrx = new Map(), kunci = (id, tgl) => id + '|' + tgl;
-    for (const { detail: d } of semua) {
-      if (d?.kosong) perTrx.set(d.trx, d.kosong.map(x => {
-        const k = kunci(x.id, x.tgl), b = baris.get(k) || { ...x };
-        b.luna = x.luna; baris.set(k, b);
-        return b;
-      }));
-      for (const x of d?.luna || []) { const b = baris.get(kunci(x.id, x.tgl)); if (b) b.luna = x.luna; }
-      for (const x of d?.pindahKosong || []) {
-        const b = baris.get(kunci(x.id, x.dari)); if (!b) continue;
-        baris.delete(kunci(x.id, x.dari)); b.tgl = x.ke; baris.set(kunci(x.id, x.ke), b);
-      }
+  /* ---------- Stok Custom ---------- */
+  const MAKS_CUSTOM = 500;
+  let hapusCustom = false; // true: menampilkan yang dihapus
+  function renderStokCustom() {
+    const kata = $('#sc-cari').value.toLowerCase().split(/\s+/).filter(Boolean);
+    $$('#sc-filter button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.h === '1') === hapusCustom));
+    const list = Backend.stock().filter(s => s.tab && (s.status === 'DIHAPUS') === hapusCustom && kata.every(k => (s.nama + ' ' + s.sku + ' ' + s.kode).toLowerCase().includes(k))).reverse();
+    const aksi = hapusCustom ? [['pulih', 'Pulihkan']] : [['pindah', 'Pindahkan ke Stock'], ['ubah', 'Ubah'], ['hapus', 'Hapus']];
+    $('#sc-info').textContent = list.length.toLocaleString('id-ID') + ' barang' + (list.length > MAKS_CUSTOM ? `, ditampilkan ${MAKS_CUSTOM} terbaru. Pakai pencarian untuk yang lain.` : '. Terisi otomatis dari penjualan barang yang belum terdaftar.');
+    $('#sc-tabel').innerHTML = '<thead><tr><th>Barang</th><th class="tgl">Tanggal</th><th class="num">Harga</th><th class="num">Stok</th><th></th></tr></thead><tbody>'
+      + (list.slice(0, MAKS_CUSTOM).map(s => `<tr data-id="${s.id}" class="${nilai(s.stok) <= 0 ? 'habis' : ''}">
+          <td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || 'Tanpa SKU')}</small>${tanda(s)}</td>
+          <td class="tgl">${esc(s.tgl)}</td><td class="num harga">${esc(teksHarga(s.harga))}</td><td class="num stok">${esc(s.stok === '' ? '-' : s.stok)}</td>
+          <td class="aksi">${aksi.map(([a, t]) => `<button class="polos" data-aksi="${a}">${t}</button>`).join('')}</td></tr>`).join('')
+        || `<tr><td colspan="5" class="pesan">${kata.length ? 'Tidak ada barang yang cocok.' : hapusCustom ? 'Belum ada yang dihapus.' : 'Belum ada barang custom.'}</td></tr>`) + '</tbody>';
+  }
+
+  /* ---------- Barang Masuk ---------- */
+  const MAKS_MASUK = 150; // samakan dengan script di spreadsheet
+  let masuk = null, masukGagal = '', aksiMasuk = null; // aksiMasuk: isi dialog yang sedang terbuka
+  const centang = new Map(); // kunci baris → tanda cek yang diubah tetapi belum disimpan
+  const kunciBaris = x => x.no + x.kunci;
+  const dicek = x => centang.get(kunciBaris(x)) ?? (x.cek === 'Sudah');
+  const bisaCek = x => x.update === 'Belum';
+  const hargaMasuk = x => x.hargaLama === '' && (x.harga === '' || x.baru || x.update === 'Sudah') ? (x.harga === '' ? 'Belum diisi' : teksHarga(x.harga)) : x.harga === '' || x.harga === x.hargaLama ? teksHarga(x.hargaLama) : teksHarga(x.hargaLama) + ' → ' + teksHarga(x.harga);
+
+  async function muatMasuk() {
+    if (!Backend.terhubung() || sibuk || $('#dlg-masuk').open || $('#view-masuk').hidden || muatMasuk.jalan) return;
+    muatMasuk.jalan = true;
+    try { terimaMasuk(await Backend.masuk()); masukGagal = ''; }
+    catch (e) { masukGagal = e.message; }
+    finally { muatMasuk.jalan = false; }
+    renderMasuk();
+  }
+  function terimaMasuk(baris) {
+    if (sibuk || $('#dlg-masuk').open) return; // daftar yang sedang diperiksa tidak boleh berubah
+    masuk = baris;
+    const ada = new Map(masuk.filter(bisaCek).map(x => [kunciBaris(x), x.cek === 'Sudah']));
+    for (const [k, v] of centang) if (!ada.has(k) || ada.get(k) === v) centang.delete(k);
+  }
+  function tampilMasuk() {
+    const kata = $('#m-cari').value.toLowerCase().split(/\s+/).filter(Boolean);
+    return (masuk || []).filter(x => kata.every(k => (x.nama + ' ' + x.sku + ' ' + x.kode).toLowerCase().includes(k)));
+  }
+  function renderMasuk() {
+    const list = tampilMasuk(), semua = masuk || [], bisa = list.filter(bisaCek), n = bisa.filter(dicek).length;
+    const antre = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum').length, siap = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum' && !x.masalah).length, selesai = semua.filter(x => x.cek === 'Sudah' && x.update === 'Sudah').length;
+    $('#m-info').textContent = masukGagal && masuk ? 'Daftar gagal diperbarui: ' + masukGagal : !masuk ? '' : `${semua.length} barang, ${siap} siap digabungkan, ${selesai} sudah digabungkan. Hitung barangnya, lalu centang yang jumlahnya cocok.`;
+    const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !masuk ? masukGagal || 'Memuat Barang Masuk…' : semua.length ? 'Tidak ada barang yang cocok.' : 'Belum ada barang masuk. Isi daftarnya di tab Barang Masuk pada spreadsheet.';
+    $('#m-tabel').innerHTML = `<thead><tr><th class="pilih"><input type="checkbox" id="m-semua" aria-label="Centang semua" ${bisa.length ? '' : 'disabled'}></th><th>Barang</th><th class="num">Harga</th><th class="num">Stok lama</th><th class="num">Stok Masuk</th></tr></thead><tbody>`
+      + (list.map(x => {
+        const sudah = x.update === 'Sudah', lama = nilai(x.stokLama), ubah = centang.has(kunciBaris(x));
+        return `<tr data-no="${x.no}" class="${ubah ? 'dipilih' : ''}">
+          <td class="pilih"><input type="checkbox" ${dicek(x) ? 'checked' : ''} ${sudah ? 'disabled' : ''} aria-label="Jumlah ${esc(x.nama || x.sku)} sudah cocok"></td>
+          <td class="nama"><b>${esc(x.nama || '(tanpa nama)')}</b><small>${esc([x.sku, x.kode].filter(Boolean).join(' · ') || 'Tanpa SKU')}</small>${x.baru ? '<span class="tanda baru">Barang baru</span>' : ''}<span class="tanda${x.cek === 'Sudah' ? ' ya' : ''}">${x.cek === 'Sudah' ? 'Sudah dicek' : 'Belum dicek'}</span><span class="tanda${sudah ? ' ya' : ''}">${sudah ? 'Sudah update' : 'Belum update'}</span>${x.masalah ? `<p class="masalah">${esc(x.masalah)}</p>` : ''}</td>
+          <td class="num harga">${esc(hargaMasuk(x))}</td><td class="num" data-label="Stok lama">${esc(lama)}</td><td class="num" data-label="Stok Masuk"><b>${esc(x.masuk === '' ? '-' : x.masuk)}</b></td></tr>`;
+      }).join('') || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
+    $('#m-semua').checked = !!bisa.length && n === bisa.length; $('#m-semua').indeterminate = n > 0 && n < bisa.length;
+    $('#m-gabung').disabled = !antre; $('#m-kosong').disabled = !selesai;
+    $('#bar-masuk').hidden = $('#view-masuk').hidden || !centang.size;
+    $('#bar-masuk-teks').textContent = centang.size + ' perubahan belum disimpan';
+  }
+  function ubahCek(x, ya) { if (ya === (x.cek === 'Sudah')) centang.delete(kunciBaris(x)); else centang.set(kunciBaris(x), ya); }
+  function bukaMasuk(aksi) {
+    let items, lewat = [];
+    if (aksi === 'cekMasuk') items = masuk.filter(x => centang.has(kunciBaris(x)));
+    else {
+      if (centang.size) { toast('Simpan atau batalkan dulu centang yang belum disimpan.'); return; }
+      const sudah = aksi === 'gabungMasuk' ? 'Belum' : 'Sudah';
+      items = masuk.filter(x => x.cek === 'Sudah' && x.update === sudah);
+      if (aksi === 'gabungMasuk') { lewat = items.filter(x => x.masalah); items = items.filter(x => !x.masalah); }
     }
-    return perTrx;
+    const sisa = Math.max(0, items.length - MAKS_MASUK); items = items.slice(0, MAKS_MASUK);
+    aksiMasuk = { aksi, items };
+    const belum = masuk.filter(x => x.cek === 'Belum').length, n = items.length;
+    $('#masuk-judul').textContent = { cekMasuk: 'Simpan hasil cek?', gabungMasuk: 'Gabungkan ke Stock?', kosongkanMasuk: 'Kosongkan Barang Masuk?' }[aksi];
+    $('#masuk-teks').textContent = { cekMasuk: 'Pastikan jumlah barang yang datang sama dengan angka di bawah.',
+      gabungMasuk: `${n} barang yang sudah dicek akan mengubah stok dan harga di tab Stock.` + (belum ? ` ${belum} barang yang belum dicek tidak ikut.` : ''),
+      kosongkanMasuk: `${n} barang yang sudah dicek dan sudah digabungkan akan dihapus dari daftar ini. Yang lain tetap ada, dan tab Stock tidak berubah.` }[aksi]
+      + (sisa ? ` ${sisa} lainnya dilanjutkan setelah ini, karena paling banyak ${MAKS_MASUK} sekali proses.` : '');
+    $('#masuk-list').innerHTML = items.map(x => {
+      const kanan = aksi === 'cekMasuk' ? (dicek(x) ? 'Sudah dicek' : 'Batal dicek') : aksi === 'gabungMasuk' ? `Stok lama ${nilai(x.stokLama)} · Stok masuk <b>${x.masuk}</b>` : 'Sudah update';
+      return `<div class="baris"><b>${esc(x.nama || x.sku)}</b><span class="num">${kanan}</span><span class="hint">${esc(aksi === 'gabungMasuk' ? (x.baru ? 'Barang baru · ' : '') + hargaMasuk(x) : x.sku)}</span><span class="num hint">${aksi === 'gabungMasuk' ? '' : 'Stok masuk ' + esc(x.masuk === '' ? '-' : x.masuk)}</span></div>`;
+    }).join('');
+    $('#masuk-list').hidden = !n;
+    $('#masuk-lewat').hidden = !lewat.length;
+    $('#masuk-lewat').innerHTML = `<b>${lewat.length} barang belum bisa digabungkan</b>` + lewat.map(x => `<br>${esc(x.nama || x.sku || 'Baris ' + x.no)}: ${esc(x.masalah)}`).join('');
+    $('#masuk-sandi-wrap').hidden = aksi === 'cekMasuk'; $('#masuk-sandi').value = '';
+    $('#masuk-ok').textContent = { cekMasuk: 'Simpan', gabungMasuk: `Gabungkan ${n} barang`, kosongkanMasuk: `Hapus ${n} barang` }[aksi];
+    bukaDialog('#dlg-masuk'); $('#masuk-ok').disabled = !n;
   }
-  function bukaLuna(items, pic) {
-    luna = { pic, items };
-    $('#luna-list').innerHTML = items.map((x, i) => `<label class="baris cek"><input type="checkbox" value="${i}" ${x.luna ? 'checked' : ''}>
-      <span><b>${esc(x.nama)}</b><br><span class="hint">${esc([x.sku, x.tgl].filter(Boolean).join(' · '))}</span></span><span class="num">sisa <span class="besar">${esc(x.sisa)}</span></span></label>`).join('');
-    $('#luna-pic').hidden = $('#luna-kembali').hidden = !!pic;
-    labelLuna(); bukaDialog('#dlg-luna');
-  }
-  const ubahLuna = () => $$('#luna-list input').map(i => ({ ...luna.items[i.value], luna: i.checked })).filter((x, i) => x.luna !== !!luna.items[i].luna);
-  function labelLuna() { $('#luna-ok').textContent = luna.pic && !ubahLuna().length ? 'Belum, selesai' : 'Simpan'; }
-  async function simpanLuna(e) {
+  async function simpanMasuk(e) {
     e.preventDefault();
-    const items = ubahLuna(), pic = luna.pic || ambilPic('pl'), baru = !!luna.pic;
-    if (!items.length && !baru) { $('#err-luna').textContent = 'Belum ada yang diubah.'; return; }
-    if (!pic) { $('#err-luna').textContent = 'Pilih PIC terlebih dahulu.'; return; }
-    if (items.length && !await simpan('#err-luna', () => Backend.tandaiLuna({ pic, items }))) return;
-    $('#dlg-luna').close(); renderRiwayat();
-    toast(items.length ? 'Tanda Luna tersimpan.' : 'Barang masuk ke Barang Kosong.');
-    if (baru) $('#cari').focus();
-  }
-  async function koreksiLuna(trx) {
-    const items = keadaanKosong(await Backend.history()).get(trx);
-    if (items) bukaLuna(items, null);
+    const { aksi, items } = aksiMasuk, pic = ambilPic('pm'), err = $('#err-masuk');
+    if (!items.length) return;
+    if (!pic) { err.textContent = 'Pilih PIC terlebih dahulu.'; return; }
+    if (aksi !== 'cekMasuk' && $('#masuk-sandi').value !== SANDI_ADMIN) { err.textContent = 'Password salah.'; $('#masuk-sandi').select(); return; }
+    const data = { pic, items: items.map(x => ({ no: x.no, kunci: x.kunci, ...(aksi === 'cekMasuk' && { cek: dicek(x) ? 'Sudah' : 'Belum' }) })) };
+    if (!await simpan('#err-masuk', () => Backend.simpanMasuk(aksi, data))) return;
+    $('#masuk-sandi').value = ''; $('#dlg-masuk').close();
+    if (aksi === 'cekMasuk') { for (const x of items) { x.cek = data.items.find(d => d.no === x.no).cek; centang.delete(kunciBaris(x)); } }
+    else masuk = null; // nomor baris dan angkanya sudah berubah
+    toast({ cekMasuk: 'Hasil cek tersimpan.', gabungMasuk: items.length + ' barang sudah digabungkan ke Stock.', kosongkanMasuk: items.length + ' barang dihapus dari Barang Masuk.' }[aksi]);
+    renderMasuk(); renderRiwayat(); await muatMasuk();
+    if (aksi === 'gabungMasuk') muat();
   }
 
   /* ---------- Riwayat ---------- */
@@ -432,7 +523,7 @@
     sel.value = lama;
     const tgl = $('#r-tgl').value, jenis = $('#r-jenis').value, pic = sel.value, batasKoreksi = awalKoreksi();
     const list = semua.filter(h => (!tgl || isoLokal(new Date(h.ts)) === tgl) && (!jenis || h.jenis === jenis) && (!pic || h.pic === pic)).reverse();
-    const peta = petaKoreksi(semua), kosong = keadaanKosong(semua);
+    const peta = petaKoreksi(semua);
     let hari = '', html = '';
     for (const h of list.slice(0, MAKS_RIWAYAT)) {
       const d = new Date(h.ts), judul = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -443,12 +534,7 @@
         if (k.dikoreksi) kanan += `<span class="hint">${batal ? 'Dibatalkan' : 'Sudah dikoreksi'}</span>`;
         if (!batal && isoLokal(d) >= batasKoreksi) kanan += `<button data-koreksi="${esc(h.detail.trx)}">Koreksi</button>`;
       }
-      let baris = h.detail?.baris || [];
-      const isiKosong = h.jenis === 'BARANG KOSONG' && kosong.get(h.detail?.trx);
-      if (isiKosong) {
-        baris = isiKosong.map(x => x.nama + (x.luna ? ': sudah di Luna' : ': belum di Luna'));
-        kanan = `<button data-luna="${esc(h.detail.trx)}">Koreksi Luna</button>`;
-      }
+      const baris = h.detail?.baris || [];
       html += `<div class="log"><span>${d.toTimeString().slice(0, 5)}</span><span class="jenis">${esc(h.jenis)}</span><span>${esc(h.pic)}</span><div>${esc(h.ringkas)}<ul>${baris.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div><div class="kanan">${kanan}</div></div>`;
     }
     $('#r-list').innerHTML = html ? html + '</div>' + (list.length > MAKS_RIWAYAT ? `<p class="pesan">Menampilkan ${MAKS_RIWAYAT} catatan terbaru dari ${list.length.toLocaleString('id-ID')}. Pilih tanggal untuk melihat yang lebih lama.</p>` : '') : '<p class="kartu pesan">Belum ada riwayat untuk pilihan ini.</p>';
@@ -459,7 +545,14 @@
     const s = Backend.setelan();
     pasangPic();
     $('#pic-daftar').innerHTML = s.pic.map(p => `<span>${esc(p)}<button type="button" data-pic="${esc(p)}" aria-label="Hapus ${esc(p)}">×</button></span>`).join('') || '<p class="hint">Belum ada PIC.</p>';
-    $('#info-koneksi').textContent = s.sheet ? 'Terhubung ke spreadsheet "' + s.sheet.nama + '".' : 'Belum terhubung. Ikuti langkah di bawah.';
+    $$('.form-koneksi').forEach(f => {
+      const m = f.dataset.mode, k = s.koneksi[m], aktif = m === s.mode;
+      f.querySelector('[data-info]').textContent = k.sheet ? 'Terhubung ke spreadsheet "' + k.sheet.nama + '".' : 'Belum terhubung. Ikuti Cara menghubungkan di bawah.';
+      f.querySelector('[data-aktif]').hidden = !aktif;
+      f.querySelector('[data-pakai]').hidden = aktif;
+    });
+    const uji = s.mode === 'testing';
+    $('#mode-simulasi').hidden = !uji; document.title = (uji ? '[SIMULASI] ' : '') + 'SB Stock';
   }
   function tambahPic(e) {
     e.preventDefault();
@@ -468,22 +561,35 @@
     if (err.textContent) return;
     Backend.simpanPic(pic.concat(nama).sort()); $('#pic-baru').value = ''; renderSetelan(); renderRiwayat();
   }
+  const isianKoneksi = m => m === 'testing' ? { url: $('#k-url'), kode: $('#k-kode'), err: '#err-koneksi' } : { url: $('#p-url'), kode: $('#p-kode'), err: '#err-produksi' };
   async function simpanKoneksi(e) {
     e.preventDefault();
-    const url = $('#k-url').value.trim(), kode = $('#k-kode').value.trim(), err = $('#err-koneksi');
+    const mode = e.target.dataset.mode, f = isianKoneksi(mode), url = f.url.value.trim(), kode = f.kode.value.trim(), err = $(f.err), aktif = mode === Backend.setelan().mode;
+    err.textContent = '';
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url) && !/^http:\/\/localhost[:/]/.test(url)) { err.textContent = 'Alamat harus diawali https://script.google.com/ dan berakhiran /exec.'; return; }
     if (!kode) { err.textContent = 'Kode akses wajib diisi.'; return; }
-    if (!await simpan('#err-koneksi', () => Backend.sambungkan(url, kode))) {
+    if (aktif && url !== Backend.setelan().url && adaIsian()) { err.textContent = ADA_ISIAN; return; }
+    if (!await simpan(f.err, () => Backend.sambungkan(url, kode, mode))) {
       if (/tidak menjawab/.test(err.textContent)) err.textContent = 'Tidak bisa terhubung. Periksa alamatnya, dan pastikan di Terapkan › Kelola deployment aksesnya diatur ke "Siapa saja".';
       return;
     }
-    toast('Terhubung ke "' + Backend.setelan().sheet.nama + '".');
-    renderSetelan(); renderSemua(); buka('stock'); await muat(true);
+    toast('Terhubung ke "' + Backend.setelan().koneksi[mode].sheet.nama + '".');
+    renderSetelan();
+    if (!aktif) return;
+    masuk = null; renderSemua(); buka('stock'); await muat(true);
+  }
+  const ADA_ISIAN = 'Simpan atau kosongkan dulu isian di tab Stock dan Barang Masuk.';
+  const adaIsian = () => pilih.size || custom.size || centang.size;
+  function gantiMode(mode) {
+    const err = $(isianKoneksi(mode).err);
+    if (sibuk) return;
+    if (adaIsian()) { err.textContent = ADA_ISIAN; return; }
+    try { Backend.gantiMode(mode); location.reload(); } catch (e) { err.textContent = e.message; }
   }
   // Terkunci lagi setiap kali tab Pengaturan ditinggalkan.
   function kunciSetelan(terkunci) {
     $('#form-kunci').hidden = !terkunci; $('#isi-setelan').hidden = terkunci;
-    $('#k-kode').value = terkunci ? '' : Backend.setelan().kode; // hanya ada di halaman saat terbuka
+    for (const [m, k] of Object.entries(Backend.setelan().koneksi)) { const f = isianKoneksi(m); f.url.value = k.url; f.kode.value = terkunci ? '' : k.kode; $(f.err).textContent = ''; } // kode hanya ada di halaman saat terbuka
     $('#sandi').value = ''; $('#err-kunci').textContent = '';
   }
   function bukaKunci(e) {
@@ -530,21 +636,22 @@
   }
   async function jalankanUpdate(e) {
     e.preventDefault();
-    if (pilih.size || custom.size) { $('#err-update').textContent = 'Simpan atau kosongkan dulu barang yang sedang diisi di tab Stock.'; return; }
+    if (adaIsian()) { $('#err-update').textContent = ADA_ISIAN; return; }
     if (!await simpan('#err-update', () => Pembaruan.pasang(update))) return;
     sessionStorage.setItem('sb-stock-diperbarui', update.versi);
     location.reload();
   }
 
   /* ---------- Umum ---------- */
-  function renderSemua() { renderTabel(); return renderRiwayat(); }
+  function renderSemua() { renderTabel(); renderStokCustom(); return renderRiwayat(); }
   function buka(view) {
     $$('main>section').forEach(s => { s.hidden = s.id !== 'view-' + view; });
     $$('#nav button').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     kunciSetelan(true);
-    renderBar(); window.scrollTo(0, 0);
+    renderBar(); renderMasuk(); window.scrollTo(0, 0);
     if (view === 'setelan') $('#sandi').focus();
     if (view === 'stock') $('#cari').focus();
+    if (view === 'masuk') muatMasuk();
     if (view === 'riwayat') { renderRiwayat(); muatRiwayat(); }
   }
 
@@ -564,12 +671,17 @@
     $('#btn-tambah').onclick = () => bukaBarang(null);
     pasangQty($('#tabel'), id => pilih.get(id) || 0, ubahPilih);
     $('#tabel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.qty input')) { e.preventDefault(); $('#cari').select(); } });
-    $('#tabel').addEventListener('click', e => {
+    const klikAksi = e => {
       const a = e.target.dataset.aksi; if (!a) return;
       const id = e.target.closest('tr').dataset.id;
       if (a === 'revisi') { isiCustom(custom.get(id)); $('#c-nama').select(); return; }
-      if (a === 'ubah') bukaBarang(id); else bukaStatus(id, a);
-    });
+      if (a === 'ubah' || a === 'pindah') bukaBarang(id, a); else bukaStatus(id, a);
+    };
+    $('#tabel').addEventListener('click', klikAksi);
+    $('#sc-tabel').addEventListener('click', klikAksi);
+    $('#sc-cari').oninput = renderStokCustom;
+    $('#sc-filter').onclick = e => { const b = e.target.closest('button'); if (b) { hapusCustom = b.dataset.h === '1'; renderStokCustom(); } };
+    for (const f of ['#f-luna', '#f-label']) $(f).onchange = () => { batas = 50; renderTabel(); };
     $('#bar-kosong').onclick = () => { kosongkan(); renderTabel(); };
     $('#form-custom').onsubmit = simpanCustom;
     $('#form-custom').oninput = e => {
@@ -595,18 +707,15 @@
     $('#r-list').onclick = e => {
       const d = e.target.dataset;
       if (d.koreksi) bukaKoreksi(d.koreksi);
-      if (d.luna) koreksiLuna(d.luna);
     };
-    $('#form-barang').oninput = renderBeda;
+    $('#form-barang').oninput = e => { if (e.target.name === 'label') labelManual = true; aturLabel(); renderBeda(); };
+    $('#tinjau-list').onclick = e => { if (e.target.dataset.buang && !sibuk) buangTinjau(e.target.dataset.buang); };
     $('#form-barang').onsubmit = simpanBarang;
     $('#form-status').onsubmit = simpanStatus;
     $$('dialog form').forEach(f => f.addEventListener('input', () => { if (!sibuk) f.querySelector('.err[role=alert]').textContent = ''; }));
     $$('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
     // Selama menyimpan, dialog tidak boleh ditutup. Popup sisa stok harus diputuskan lewat tombol.
     $$('dialog').forEach(d => { d.oncancel = e => { if (sibuk || d.id === 'dlg-sisa') e.preventDefault(); }; });
-
-    $('#luna-list').onchange = labelLuna;
-    $('#form-luna').onsubmit = simpanLuna;
 
     for (const s of ['#r-tgl', '#r-jenis', '#r-pic']) $(s).onchange = renderRiwayat;
     $('#r-semua').onclick = () => { $('#r-tgl').value = ''; renderRiwayat(); };
@@ -621,7 +730,21 @@
       const p = e.target.dataset.pic; if (!p) return;
       Backend.simpanPic(Backend.setelan().pic.filter(x => x !== p)); renderSetelan();
     };
-    $('#form-koneksi').onsubmit = simpanKoneksi;
+    $$('.form-koneksi').forEach(f => { f.onsubmit = simpanKoneksi; f.querySelector('[data-pakai]').onclick = e => gantiMode(e.target.dataset.pakai); });
+    $('#m-cari').oninput = renderMasuk;
+    $('#m-tabel').onchange = e => {
+      if (e.target.id === 'm-semua') tampilMasuk().filter(bisaCek).forEach(x => ubahCek(x, e.target.checked));
+      else ubahCek(masuk.find(x => x.no === Number(e.target.closest('tr').dataset.no)), e.target.checked);
+      const no = e.target.closest('tr').dataset.no;
+      renderMasuk();
+      (no ? $(`#m-tabel tr[data-no="${no}"] input`) : $('#m-semua'))?.focus({ preventScroll: true });
+    };
+    $('#m-batal').onclick = () => { centang.clear(); renderMasuk(); };
+    $('#m-simpan').onclick = () => bukaMasuk('cekMasuk');
+    $('#m-gabung').onclick = () => bukaMasuk('gabungMasuk');
+    $('#m-kosong').onclick = () => bukaMasuk('kosongkanMasuk');
+    $('#form-masuk').onsubmit = simpanMasuk;
+    $('#dlg-masuk').addEventListener('close', () => { if (!sibuk && $('#err-masuk').textContent) muatMasuk(); }); // ditolak karena daftar berubah
     $('#btn-salin').onclick = salinScript;
 
     // Ambil perubahan dari komputer lain dan persetujuan admin tanpa perlu ditekan.
@@ -633,9 +756,9 @@
     setInterval(() => {
       const kini = isoLokal(new Date());
       if (kini !== hariIni) { if ($('#r-tgl').value === hariIni) $('#r-tgl').value = kini; hariIni = kini; renderRiwayat(); }
-      otomatis(5 * 60e3);
+      otomatis(60e3);
     }, 30e3);
-    window.addEventListener('focus', () => otomatis(60e3));
+    window.addEventListener('focus', () => otomatis(10e3));
   }
 
   (async () => {
@@ -643,7 +766,7 @@
       await Backend.init();
       Backend.saatRiwayatGagal = () => toast('Data sudah masuk ke spreadsheet, tetapi riwayat di browser ini belum bisa diperbarui.');
       const s = Backend.setelan();
-      $('#k-url').value = s.url; $('#panduan').open = !s.sheet;
+      $('#panduan').open = !s.sheet;
       $('#r-tgl').value = isoLokal(new Date());
       renderSetelan(); pasangEvent(); await renderSemua();
       buka(Backend.terhubung() ? 'stock' : 'setelan'); muat();
