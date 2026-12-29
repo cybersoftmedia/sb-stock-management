@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const versi = window.VERSI_APP, repo = window.REPO_GITHUB, KUNCI = 'folder-aplikasi';
-  const mentah = nama => `https://raw.githubusercontent.com/${repo}/main/${nama}`;
+  const mentah = nama => `https://raw.githubusercontent.com/${repo}/master/${nama}`;
   const BOLEH = /^(index\.html|css\/[\w-]+\.css|js\/[\w-]+\.js)$/;
 
   function lebihBaru(a, b) {
@@ -52,7 +52,7 @@
     versi, folder, sha256,
     aktif: () => !!repo && location.protocol === 'file:',
     bisaOtomatis: () => typeof showDirectoryPicker === 'function',
-    zip: () => `https://github.com/${repo}/archive/refs/heads/main.zip`,
+    zip: () => `https://github.com/${repo}/archive/refs/heads/master.zip`,
     /* null bila sudah terbaru. */
     async cek() {
       const j = await (await unduh('versi.json')).json();

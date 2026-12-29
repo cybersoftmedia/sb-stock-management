@@ -24,7 +24,7 @@ Script di spreadsheet tidak ikut diperbarui. Bila perlu, peringatannya muncul di
 ## Merilis versi baru
 
 1. Jalankan `node alat/rilis.mjs 1.1.0 "Catatan perubahan"`.
-2. Commit, lalu push ke branch `main`. Versi baru terlihat admin saat membuka Pengaturan, paling lama sekitar 5 menit setelah push.
+2. Commit, lalu push ke branch `master`. Versi baru terlihat admin saat membuka Pengaturan, paling lama sekitar 5 menit setelah push.
 
 Bila script spreadsheet berubah, naikkan `VERSI` di `js/apps-script.js` dan `VERSI_SCRIPT` di `js/backend.js` sebelum merilis.
 
