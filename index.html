@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SB Stock</title>
+<link rel="stylesheet" href="css/style.css?v=1.0.0">
+</head>
+<body>
+<header>
+  <h1>SB Stock</h1>
+  <nav id="nav" aria-label="Menu utama">
+    <button data-view="stock">Stock</button>
+    <button data-view="riwayat">Riwayat</button>
+    <button data-view="setelan">Pengaturan</button>
+  </nav>
+  <div class="head-info"><span id="sync" role="status"></span><button id="btn-muat" class="polos">Muat ulang</button></div>
+</header>
+<div id="fatal" class="fatal" hidden></div>
+<main>
+  <section id="view-stock">
+    <div class="toolbar">
+      <input id="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, atau kode" aria-label="Cari barang">
+      <div id="filter" class="seg" role="group" aria-label="Status barang">
+        <button data-f="PUBLISH">Publish</button><button data-f="PENDING REVIEW">Pending review <span id="n-pending" class="count" hidden></span></button><button data-f="DIHAPUS">Dihapus</button>
+      </div>
+      <button id="btn-tambah">Tambah barang</button>
+    </div>
+    <p id="info" class="hint"></p>
+    <div class="kartu"><table id="tabel"></table></div>
+    <p id="lagi" class="hint">Memuat barang berikutnya…</p>
+  </section>
+
+  <section id="view-riwayat" hidden>
+    <div class="toolbar">
+      <label>Tanggal <input id="r-tgl" type="date"></label>
+      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option></select></label>
+      <label>PIC <select id="r-pic"></select></label>
+      <button id="r-semua">Semua tanggal</button>
+    </div>
+    <p class="hint">Salah input? Tekan Koreksi pada penjualan 7 hari terakhir. <span id="r-asal"></span></p>
+    <div id="r-list"></div>
+  </section>
+
+  <section id="view-setelan" hidden>
+    <form id="form-kunci" class="kartu blok kunci">
+      <h2>Khusus admin</h2>
+      <label class="isian">Password <input id="sandi" type="password" autocomplete="off"></label>
+      <p id="err-kunci" class="err" role="alert"></p>
+      <div><button class="primary" type="submit">Buka pengaturan</button></div>
+    </form>
+    <div id="isi-setelan" class="setelan" hidden>
+    <div class="kartu blok">
+      <h2>Versi dan pembaruan</h2>
+      <p id="versi-info"></p>
+      <p id="versi-script" class="awas" hidden></p>
+      <p id="versi-hasil" class="hint" role="status"></p>
+      <div><button type="button" id="btn-cek">Periksa lagi</button> <button type="button" id="btn-update" class="primary" hidden></button></div>
+    </div>
+    <div class="kartu blok">
+      <h2>Daftar PIC</h2>
+      <div id="pic-daftar" class="pic-daftar"></div>
+      <form id="form-pic" class="sebaris"><input id="pic-baru" aria-label="Nama PIC baru" placeholder="Nama PIC baru" autocomplete="off"><button type="submit">Tambah PIC</button></form>
+      <p id="err-pic" class="err" role="alert"></p>
+      <p class="hint">Tersimpan di browser ini. Komputer lain punya daftarnya sendiri.</p>
+    </div>
+    <div class="kartu blok">
+      <h2>Koneksi spreadsheet</h2>
+      <p id="info-koneksi" class="hint"></p>
+      <form id="form-koneksi" novalidate>
+        <label>Alamat web app <input id="k-url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label>Kode akses <input id="k-kode" autocomplete="off" spellcheck="false"></label>
+        <p id="err-koneksi" class="err" role="alert"></p>
+        <div><button class="primary" type="submit">Tes dan simpan koneksi</button></div>
+      </form>
+    </div>
+    <div class="kartu blok">
+      <details id="panduan">
+        <summary>Cara menghubungkan</summary>
+        <ol>
+          <li>Buka spreadsheet, lalu menu <b>Ekstensi › Apps Script</b>.</li>
+          <li><button type="button" id="btn-salin">Salin script</button> Hapus semua isi <b>Kode.gs</b>, tempel script, lalu tekan ikon <b>Simpan</b>.</li>
+          <li>Di baris tombol atas ada pilihan bertuliskan <b>onOpen</b>. Tekan, ganti menjadi <b>siapkan</b>, baru tekan <b>Jalankan</b>. Google akan meminta izin: pilih akun Anda. Bila muncul peringatan aplikasi belum diverifikasi, buka <b>Lanjutan</b>, lalu lanjutkan ke project Anda sendiri.</li>
+          <li>Setelah selesai, <b>Log eksekusi</b> di bawah menampilkan <b>Kode akses</b>. Tempel ke isian Kode akses di atas.</li>
+          <li>Tekan <b>Terapkan › Deployment baru</b> di kanan atas. Pada ikon roda gigi pilih <b>Aplikasi web</b>. Atur <b>Jalankan sebagai: Saya</b> dan <b>Yang memiliki akses: Siapa saja</b>, lalu tekan tombol terapkan.</li>
+          <li>Salin <b>URL Aplikasi web</b> yang berakhiran <b>/exec</b>, tempel ke isian Alamat web app di atas, lalu tekan <b>Tes dan simpan koneksi</b>.</li>
+        </ol>
+        <p class="hint">Komputer lain cukup mengisi alamat dan kode akses yang sama. Kode akses bisa dilihat lagi dari menu <b>SB Stock</b> di spreadsheet setelah halamannya dimuat ulang.</p>
+      </details>
+      <details>
+        <summary>Memperbarui script</summary>
+        <ol>
+          <li>Tekan <b>Salin script</b> di atas, ganti semua isi <b>Kode.gs</b>, lalu simpan.</li>
+          <li>Jalankan lagi fungsi <b>siapkan</b>. Data dan kolom yang sudah ada tidak diulang.</li>
+          <li>Buka <b>Terapkan › Kelola deployment</b>, tekan ikon pensil, pilih <b>Versi: Versi baru</b>, lalu terapkan. Alamatnya tetap sama.</li>
+        </ol>
+      </details>
+    </div>
+    </div>
+  </section>
+</main>
+
+<div id="dock" hidden>
+  <form id="form-custom" novalidate>
+    <label class="c-nama">Barang belum terdaftar <input id="c-nama" autocomplete="off" placeholder="Nama barang"></label>
+    <label>Harga <input id="c-harga" inputmode="numeric" autocomplete="off" placeholder="Rp0"></label>
+    <label>Terjual <input id="c-qty" inputmode="numeric" autocomplete="off" value="1"></label>
+    <button id="c-ok" type="submit">Tambah</button>
+    <p id="err-custom" class="err" role="alert"></p>
+  </form>
+</div>
+<div id="bar" class="bar" hidden>
+  <span id="bar-teks"></span>
+  <button id="bar-kosong" class="polos">Kosongkan</button>
+  <button id="bar-lanjut" class="primary">Periksa dan simpan</button>
+</div>
+
+<dialog id="dlg-tinjau" aria-labelledby="tinjau-judul">
+  <form id="form-tinjau" novalidate>
+    <h2 id="tinjau-judul">Periksa barang terjual</h2>
+    <p class="hint">Satu kali simpan untuk satu pembeli.</p>
+    <div id="tinjau-list" class="baris-list"></div>
+    <div class="total-row"><label for="total">Total dibayar</label><input id="total" inputmode="numeric" autocomplete="off"></div>
+    <p id="total-info" class="hint"></p>
+    <p id="tinjau-kurang" class="awas" hidden></p>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pj" class="pic-list"></div></fieldset>
+    <p id="err-tinjau" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="tinjau-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-sisa" aria-labelledby="sisa-judul">
+  <form id="form-sisa">
+    <h2 id="sisa-judul">Tersimpan. Ini sisa stoknya</h2>
+    <p>Centang barang yang perlu diambil lagi ke supplier. Yang dicentang masuk ke tab Barang Kosong.</p>
+    <div id="sisa-list" class="baris-list"></div>
+    <p id="err-sisa" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" id="sisa-koreksi" class="polos kiri">Salah input? Koreksi</button><button class="primary" type="submit" id="sisa-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-luna" aria-labelledby="luna-judul">
+  <form id="form-luna" novalidate>
+    <h2 id="luna-judul">Sudah diisi di Luna POS?</h2>
+    <p>Centang barang yang sudah diinput di Luna POS. Barisnya menjadi kuning di tab Barang Kosong.</p>
+    <div id="luna-list" class="baris-list"></div>
+    <fieldset id="luna-pic" class="pic"><legend>PIC</legend><div data-pic-list="pl" class="pic-list"></div></fieldset>
+    <p id="err-luna" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" id="luna-kembali" data-close>Kembali</button><button class="primary" type="submit" id="luna-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-update" aria-labelledby="update-judul">
+  <form id="form-update" novalidate>
+    <h2 id="update-judul"></h2>
+    <ul id="update-catatan"></ul>
+    <p id="update-cara" class="hint"></p>
+    <p id="err-update" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Nanti</button><a id="update-zip" hidden>Unduh ZIP</a><button class="primary" type="submit" id="update-ok">Perbarui sekarang</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-koreksi" aria-labelledby="koreksi-judul">
+  <form id="form-koreksi" novalidate>
+    <h2 id="koreksi-judul">Koreksi penjualan</h2>
+    <p>Isi jumlah yang benar. Isi 0 bila barang itu batal atau salah pilih, lalu catat barang yang benar dari tab Stock.</p>
+    <div id="koreksi-list" class="baris-list"></div>
+    <p id="k-tgl-info" class="hint" hidden></p>
+    <div class="total-row"><label for="k-total">Total dibayar</label><input id="k-total" inputmode="numeric" autocomplete="off"></div>
+    <label class="isian">Alasan <input id="k-alasan" autocomplete="off" placeholder="Misalnya: salah ketik jumlah"></label>
+    <p id="koreksi-kurang" class="awas" hidden></p>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pk" class="pic-list"></div></fieldset>
+    <p id="err-koreksi" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="koreksi-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-barang" aria-labelledby="barang-judul">
+  <form id="form-barang" novalidate>
+    <h2 id="barang-judul"></h2>
+    <div class="grid">
+      <label class="full">Nama barang <input name="nama" autocomplete="off"></label>
+      <label>SKU <input name="sku" autocomplete="off"></label>
+      <label>Kode <input name="kode" autocomplete="off"></label>
+      <label>Toko <input name="toko" autocomplete="off"></label>
+      <label>Harga (Rp) <input name="harga" autocomplete="off"></label>
+      <label>Stok toko <input name="stok" autocomplete="off"></label>
+      <label>Stok rumah <input name="rumah" autocomplete="off"></label>
+    </div>
+    <div id="beda" class="beda"></div>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pb" class="pic-list"></div></fieldset>
+    <p id="err-barang" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="barang-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-status" aria-labelledby="status-judul">
+  <form id="form-status" novalidate>
+    <h2 id="status-judul"></h2>
+    <p id="status-teks"></p>
+    <label id="alasan-wrap" class="isian">Alasan <input id="alasan" autocomplete="off"></label>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="ps" class="pic-list"></div></fieldset>
+    <p id="err-status" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="status-ok"></button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="js/apps-script.js?v=1.0.0"></script>
+<script src="js/versi.js?v=1.0.0"></script>
+<script src="js/pembaruan.js?v=1.0.0"></script>
+<script src="js/backend.js?v=1.0.0"></script>
+<script src="js/app.js?v=1.0.0"></script>
+</body>
+</html>

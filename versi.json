@@ -1,0 +1,22 @@
+{
+  "versi": "1.0.0",
+  "script": 7,
+  "berkas": {
+    "index.html": "b53590955afee43c34bb9037861dd1dc7ff7e589030de04f7c7be0f5faf68c07",
+    "css/style.css": "1f83f27435cc1d6054e22345fffb11ab42e9cbedea857f0f2b1b80e892314538",
+    "js/app.js": "78f71b9b2c889e1eedd596312a3b6daf42262ffc29f99ae1b727c799823af108",
+    "js/apps-script.js": "a1842f48e9f84d598131ce08ea9302a23f7291a97120ed8bc8a0982a81314429",
+    "js/backend.js": "aa9dc142e1e374f7d33cfb0e0a5169aceee8668322b50d8a09043ffe49dd4295",
+    "js/pembaruan.js": "f4a759d363c5785361ae1d4d9714e26aaea5ff58a24933b886acb87770c8deda",
+    "js/versi.js": "ecbfd627e1986355a46667457e592dfcd11b5e28d0fa2ec42e59e6585ead55c8"
+  },
+  "riwayat": [
+    {
+      "versi": "1.0.0",
+      "tanggal": "2026-12-29",
+      "catatan": [
+        "Versi pertama"
+      ]
+    }
+  ]
+}
