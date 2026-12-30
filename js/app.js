@@ -47,7 +47,7 @@
     muat.jalan = true; sync('Memuat stok…', true);
     try {
       const baru = await Backend.muat();
-      muatTerakhir = Date.now(); renderVersi(); muatRiwayat(); muatMasuk();
+      muatTerakhir = Date.now(); renderVersi(); muatRiwayat(); muatMasuk(); muatKosong();
       if (!sibuk) sync('Diperbarui ' + new Date().toTimeString().slice(0, 5));
       if (baru) { for (const id of pilih.keys()) if (byId(id)?.status !== 'PUBLISH') pilih.delete(id); renderSemua(); segarkanDialog(); }
     } catch (e) { if (!sibuk) sync('Stok gagal dimuat'); if (manual) toast(e.message); }
@@ -195,7 +195,7 @@
   function renderTinjau() {
     $('#tinjau-list').innerHTML = [...pilih].map(([id, q]) => {
       const s = byId(id), stok = nilai(s.stok);
-      return `<div class="baris ${q > stok ? 'minus' : ''}"><b>${esc(s.nama)}</b><span class="num besar">${q}</span><button type="button" class="polos buang" data-buang="${esc(id)}" aria-label="Hapus ${esc(s.nama)}">Hapus</button>
+      return `<div class="baris ${q > stok ? 'minus' : ''}"><b>${esc(s.nama)}</b><span class="num besar">${q}</span><button type="button" class="polos buang" data-buang="${esc(id)}" aria-label="Hapus ${esc(s.nama)}" title="Hapus">${IKON_HAPUS}</button>
         <span class="hint">${s.custom ? 'Masuk ke Stok Custom. ' : ''}Stok ${stok} → ${stok - q}</span><span class="num hint">${esc(nilai(s.harga) ? rp(s.harga * q) : teksHarga(s.harga))}</span></div>`;
     }).join('');
     const kurang = kurangStok().length;
@@ -204,6 +204,7 @@
     $('#tinjau-ok').textContent = kurang ? 'Tetap simpan' : 'Simpan';
     renderTotal();
   }
+  const IKON_HAPUS = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   function buangTinjau(id) {
     pilih.delete(id); custom.delete(id); totalManual = null;
     renderTabel();
@@ -422,6 +423,7 @@
   const kunciBaris = x => x.no + x.kunci;
   const dicek = x => centang.get(kunciBaris(x)) ?? (x.cek === 'Sudah');
   const bisaCek = x => x.update === 'Belum';
+  const kodeMasuk = x => x.kodeBaru && x.kodeBaru !== x.kode ? (x.kode ? x.kode + ' → ' : '') + x.kodeBaru : x.kode || '-';
   const hargaMasuk = x => x.hargaLama === '' && (x.harga === '' || x.baru || x.update === 'Sudah') ? (x.harga === '' ? 'Belum diisi' : teksHarga(x.harga)) : x.harga === '' || x.harga === x.hargaLama ? teksHarga(x.hargaLama) : teksHarga(x.hargaLama) + ' → ' + teksHarga(x.harga);
 
   async function muatMasuk() {
@@ -440,20 +442,20 @@
   }
   function tampilMasuk() {
     const kata = $('#m-cari').value.toLowerCase().split(/\s+/).filter(Boolean);
-    return (masuk || []).filter(x => kata.every(k => (x.nama + ' ' + x.sku + ' ' + x.kode).toLowerCase().includes(k)));
+    return (masuk || []).filter(x => kata.every(k => (x.nama + ' ' + x.sku + ' ' + x.kode + ' ' + x.kodeBaru).toLowerCase().includes(k)));
   }
   function renderMasuk() {
     const list = tampilMasuk(), semua = masuk || [], bisa = list.filter(bisaCek), n = bisa.filter(dicek).length;
     const antre = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum').length, siap = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum' && !x.masalah).length, selesai = semua.filter(x => x.cek === 'Sudah' && x.update === 'Sudah').length;
     $('#m-info').textContent = masukGagal && masuk ? 'Daftar gagal diperbarui: ' + masukGagal : !masuk ? '' : `${semua.length} barang, ${siap} siap digabungkan, ${selesai} sudah digabungkan. Hitung barangnya, lalu centang yang jumlahnya cocok.`;
     const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !masuk ? masukGagal || 'Memuat Barang Masuk…' : semua.length ? 'Tidak ada barang yang cocok.' : 'Belum ada barang masuk. Isi daftarnya di tab Barang Masuk pada spreadsheet.';
-    $('#m-tabel').innerHTML = `<thead><tr><th class="pilih"><input type="checkbox" id="m-semua" aria-label="Centang semua" ${bisa.length ? '' : 'disabled'}></th><th>Barang</th><th class="num">Harga</th><th class="num">Stok lama</th><th class="num">Stok Masuk</th></tr></thead><tbody>`
+    $('#m-tabel').innerHTML = `<thead><tr><th class="pilih"><input type="checkbox" id="m-semua" aria-label="Centang semua" ${bisa.length ? '' : 'disabled'}></th><th>Barang</th><th>Kode</th><th class="num">Harga</th><th class="num">Stok (lama + masuk)</th></tr></thead><tbody>`
       + (list.map(x => {
         const sudah = x.update === 'Sudah', lama = nilai(x.stokLama), ubah = centang.has(kunciBaris(x));
         return `<tr data-no="${x.no}" class="${ubah ? 'dipilih' : ''}">
           <td class="pilih"><input type="checkbox" ${dicek(x) ? 'checked' : ''} ${sudah ? 'disabled' : ''} aria-label="Jumlah ${esc(x.nama || x.sku)} sudah cocok"></td>
-          <td class="nama"><b>${esc(x.nama || '(tanpa nama)')}</b><small>${esc([x.sku, x.kode].filter(Boolean).join(' · ') || 'Tanpa SKU')}</small>${x.baru ? '<span class="tanda baru">Barang baru</span>' : ''}<span class="tanda${x.cek === 'Sudah' ? ' ya' : ''}">${x.cek === 'Sudah' ? 'Sudah dicek' : 'Belum dicek'}</span><span class="tanda${sudah ? ' ya' : ''}">${sudah ? 'Sudah update' : 'Belum update'}</span>${x.masalah ? `<p class="masalah">${esc(x.masalah)}</p>` : ''}</td>
-          <td class="num harga">${esc(hargaMasuk(x))}</td><td class="num" data-label="Stok lama">${esc(lama)}</td><td class="num" data-label="Stok Masuk"><b>${esc(x.masuk === '' ? '-' : x.masuk)}</b></td></tr>`;
+          <td class="nama"><b>${esc(x.nama || '(tanpa nama)')}</b><small>${esc(x.sku || 'Tanpa SKU')}</small>${x.baru ? '<span class="tanda baru">Barang baru</span>' : ''}<span class="tanda${x.cek === 'Sudah' ? ' ya' : ''}">${x.cek === 'Sudah' ? 'Sudah dicek' : 'Belum dicek'}</span><span class="tanda${sudah ? ' ya' : ''}">${sudah ? 'Sudah update' : 'Belum update'}</span>${x.masalah ? `<p class="masalah">${esc(x.masalah)}</p>` : ''}</td>
+          <td class="kode" data-label="Kode">${esc(kodeMasuk(x))}</td><td class="num harga" data-label="Harga">${esc(hargaMasuk(x))}</td><td class="num" data-label="Stok (lama + masuk)">${esc(nilai(x.stokLama))} + <b>${esc(x.masuk === '' ? '?' : x.masuk)}</b></td></tr>`;
       }).join('') || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
     $('#m-semua').checked = !!bisa.length && n === bisa.length; $('#m-semua').indeterminate = n > 0 && n < bisa.length;
     $('#m-gabung').disabled = !antre; $('#m-kosong').disabled = !selesai;
@@ -480,7 +482,7 @@
       + (sisa ? ` ${sisa} lainnya dilanjutkan setelah ini, karena paling banyak ${MAKS_MASUK} sekali proses.` : '');
     $('#masuk-list').innerHTML = items.map(x => {
       const kanan = aksi === 'cekMasuk' ? (dicek(x) ? 'Sudah dicek' : 'Batal dicek') : aksi === 'gabungMasuk' ? `Stok lama ${nilai(x.stokLama)} · Stok masuk <b>${x.masuk}</b>` : 'Sudah update';
-      return `<div class="baris"><b>${esc(x.nama || x.sku)}</b><span class="num">${kanan}</span><span class="hint">${esc(aksi === 'gabungMasuk' ? (x.baru ? 'Barang baru · ' : '') + hargaMasuk(x) : x.sku)}</span><span class="num hint">${aksi === 'gabungMasuk' ? '' : 'Stok masuk ' + esc(x.masuk === '' ? '-' : x.masuk)}</span></div>`;
+      return `<div class="baris"><b>${esc(x.nama || x.sku)}</b><span class="num">${kanan}</span><span class="hint">${esc(aksi === 'gabungMasuk' ? (x.baru ? 'Barang baru · ' : '') + 'Kode ' + kodeMasuk(x) + ' · ' + hargaMasuk(x) : x.sku)}</span><span class="num hint">${aksi === 'gabungMasuk' ? '' : 'Stok masuk ' + esc(x.masuk === '' ? '-' : x.masuk)}</span></div>`;
     }).join('');
     $('#masuk-list').hidden = !n;
     $('#masuk-lewat').hidden = !lewat.length;
@@ -505,6 +507,54 @@
     if (aksi === 'gabungMasuk') muat();
   }
 
+  /* ---------- Barang Kosong ---------- */
+  // Hanya untuk dilihat. Status SUDAH AMBIL diubah langsung di spreadsheet.
+  let daftarKosong = null, kosongGagal = '', filterKosong = 'Belum', batasKosong = 100;
+  async function muatKosong() {
+    if (!Backend.terhubung() || sibuk || $('#view-kosong').hidden || muatKosong.jalan) return;
+    muatKosong.jalan = true;
+    try { const baru = await Backend.daftarKosong(); if (baru) daftarKosong = baru.map(siapkanKosong); kosongGagal = ''; }
+    catch (e) { kosongGagal = e.message; }
+    finally { muatKosong.jalan = false; }
+    renderKosong();
+  }
+  // "30 Des 2026" menjadi 2026-12-30. Tanggal yang tidak terbaca ditaruh paling akhir.
+  function isoTeks(t) {
+    const m = /^\s*(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4})/i.exec(t), b = m && ({ may: 5, aug: 8, oct: 10, dec: 12 }[m[2].toLowerCase()] || ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'].indexOf(m[2].toLowerCase()) + 1);
+    return b ? `${m[3]}-${String(b).padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+  }
+  const rapiBesar = t => t.trim().replace(/\s+/g, ' ').toUpperCase(), pecahPic = t => t.split(',').map(rapiBesar).filter(Boolean);
+  const siapkanKosong = x => ({ ...x, iso: isoTeks(x.tgl), toko: rapiBesar(x.toko), pic: pecahPic(x.pic).join(', ') });
+  const KOSONG = '(kosong)'; // pilihan untuk baris yang tokonya atau PIC-nya tidak diisi
+  // Yang tidak diisi selalu di bawah, baik diurutkan naik maupun turun.
+  const banding = (k, arah = 1) => (a, b) => a[k] === b[k] ? 0 : !a[k] ? 1 : !b[k] ? -1 : a[k].localeCompare(b[k], 'id') * arah;
+  const URUT = { baru: banding('iso', -1), lama: banding('iso'), toko: banding('toko'), pic: banding('pic') };
+  function isiPilihan(sel, nilai) {
+    const el = $(sel), lama = el.value, ada = [...new Set(nilai)], isi = ada.filter(Boolean).sort((a, b) => a.localeCompare(b, 'id')).concat(ada.includes('') ? KOSONG : []);
+    if (lama && !isi.includes(lama)) isi.push(lama); // pilihan yang sedang dipakai tidak boleh berubah diam-diam
+    el.innerHTML = '<option value="">Semua</option>' + isi.map(x => `<option>${esc(x)}</option>`).join('');
+    el.value = lama;
+  }
+  function renderKosong() {
+    const kata = $('#kg-cari').value.toLowerCase().split(/\s+/).filter(Boolean), semua = daftarKosong || [];
+    isiPilihan('#kg-toko', semua.map(x => x.toko)); isiPilihan('#kg-pic', semua.flatMap(x => x.pic ? x.pic.split(', ') : ['']));
+    const toko = $('#kg-toko').value, pic = $('#kg-pic').value, dari = $('#kg-dari').value, sampai = $('#kg-sampai').value, grup = $('#kg-grup').value, urut = $('#kg-urut').value;
+    const saring = kata.length || toko || pic || dari || sampai;
+    const list = semua.filter(x => (!filterKosong || x.ambil === filterKosong) && (!toko || (x.toko || KOSONG) === toko) && (!pic || (x.pic ? x.pic.split(', ') : [KOSONG]).includes(pic))
+      && (!dari || x.iso >= dari) && (!sampai || (x.iso && x.iso <= sampai)) && kata.every(k => (x.nama + ' ' + x.sku + ' ' + x.toko + ' ' + x.pic).toLowerCase().includes(k))).sort(URUT[urut]);
+    const jumlah = new Map();
+    if (grup) { list.sort(grup === 'iso' && urut !== 'lama' ? URUT.baru : banding(grup)); for (const x of list) jumlah.set(x[grup], (jumlah.get(x[grup]) || 0) + 1); }
+    const judulGrup = x => grup === 'iso' ? (x.iso ? new Date(x.iso + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanpa tanggal') : x[grup] || (grup === 'toko' ? 'Tanpa toko' : 'Tanpa PIC');
+    $$('#kg-filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === filterKosong));
+    $('#kg-info').textContent = kosongGagal && daftarKosong ? 'Daftar gagal diperbarui: ' + kosongGagal : !daftarKosong ? '' : `${list.length.toLocaleString('id-ID')} barang. Status ambil diubah di kolom SUDAH AMBIL pada tab Barang Kosong di spreadsheet.`;
+    const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !daftarKosong ? kosongGagal || 'Memuat Barang Kosong…' : !semua.length ? 'Belum ada barang kosong.' : !saring && filterKosong === 'Belum' ? 'Semua barang sudah diambil.' : 'Tidak ada barang yang cocok.';
+    $('#kg-tabel').innerHTML = '<thead><tr><th>Tanggal</th><th>Barang</th><th>Toko</th><th>PIC</th><th>Status</th></tr></thead><tbody>'
+      + (list.slice(0, batasKosong).map((x, i) => `${grup && (!i || list[i - 1][grup] !== x[grup]) ? `<tr class="grup"><td colspan="5">${esc(judulGrup(x))} <span>${jumlah.get(x[grup]).toLocaleString('id-ID')} barang</span></td></tr>` : ''}<tr><td class="kg-tgl">${esc(x.tgl)}</td><td class="nama"><b>${esc(x.nama)}</b><small>${esc(x.sku || 'Tanpa SKU')}</small></td>
+          <td data-label="Toko">${esc(x.toko || '-')}</td><td data-label="PIC">${esc(x.pic || '-')}</td><td class="kg-status"><span class="tanda${x.ambil === 'Sudah' ? ' ya' : ' belum'}">${x.ambil === 'Sudah' ? 'Sudah ambil' : 'Belum ambil'}</span></td></tr>`).join('')
+        || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
+    $('#kg-lagi').hidden = list.length <= batasKosong; $('#kg-lagi').textContent = 'Memuat barang berikutnya…';
+  }
+
   /* ---------- Riwayat ---------- */
   const MAKS_RIWAYAT = 500, BATAS_KOREKSI = 7; // hari, samakan dengan script di spreadsheet
   const awalKoreksi = () => isoLokal(new Date(Date.now() - BATAS_KOREKSI * 864e5));
@@ -513,6 +563,7 @@
     if (!Backend.terhubung() || sibuk) return;
     Backend.muatRiwayat().then(b => { if (b) renderRiwayat(); }).catch(() => {}); // gagal: salinan terakhir tetap tampil
   }
+  const aturRentang = t => { $('#r-dari').value = $('#r-sampai').value = t; };
   async function renderRiwayat() {
     const s = Backend.versiScript();
     $('#r-asal').textContent = Backend.riwayatBersama() ? 'Riwayat diambil dari spreadsheet, sama di semua komputer, dan tidak bisa dihapus dari sini. Yang tampil 1 tahun terakhir.'
@@ -521,8 +572,8 @@
     const sel = $('#r-pic'), lama = sel.value, nama = new Set(Backend.setelan().pic.concat(semua.map(h => h.pic)));
     sel.innerHTML = '<option value="">Semua</option>' + [...nama].sort().map(p => `<option>${esc(p)}</option>`).join('');
     sel.value = lama;
-    const tgl = $('#r-tgl').value, jenis = $('#r-jenis').value, pic = sel.value, batasKoreksi = awalKoreksi();
-    const list = semua.filter(h => (!tgl || isoLokal(new Date(h.ts)) === tgl) && (!jenis || h.jenis === jenis) && (!pic || h.pic === pic)).reverse();
+    const dari = $('#r-dari').value, sampai = $('#r-sampai').value, jenis = $('#r-jenis').value, pic = sel.value, batasKoreksi = awalKoreksi();
+    const list = semua.filter(h => (!dari || isoLokal(new Date(h.ts)) >= dari) && (!sampai || isoLokal(new Date(h.ts)) <= sampai) && (!jenis || h.jenis === jenis) && (!pic || h.pic === pic)).reverse();
     const peta = petaKoreksi(semua);
     let hari = '', html = '';
     for (const h of list.slice(0, MAKS_RIWAYAT)) {
@@ -537,7 +588,7 @@
       const baris = h.detail?.baris || [];
       html += `<div class="log"><span>${d.toTimeString().slice(0, 5)}</span><span class="jenis">${esc(h.jenis)}</span><span>${esc(h.pic)}</span><div>${esc(h.ringkas)}<ul>${baris.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div><div class="kanan">${kanan}</div></div>`;
     }
-    $('#r-list').innerHTML = html ? html + '</div>' + (list.length > MAKS_RIWAYAT ? `<p class="pesan">Menampilkan ${MAKS_RIWAYAT} catatan terbaru dari ${list.length.toLocaleString('id-ID')}. Pilih tanggal untuk melihat yang lebih lama.</p>` : '') : '<p class="kartu pesan">Belum ada riwayat untuk pilihan ini.</p>';
+    $('#r-list').innerHTML = html ? html + '</div>' + (list.length > MAKS_RIWAYAT ? `<p class="pesan">Menampilkan ${MAKS_RIWAYAT} catatan terbaru dari ${list.length.toLocaleString('id-ID')}. Persempit tanggalnya untuk melihat yang lain.</p>` : '') : '<p class="kartu pesan">Belum ada riwayat untuk pilihan ini.</p>';
   }
 
   /* ---------- Pengaturan ---------- */
@@ -576,7 +627,7 @@
     toast('Terhubung ke "' + Backend.setelan().koneksi[mode].sheet.nama + '".');
     renderSetelan();
     if (!aktif) return;
-    masuk = null; renderSemua(); buka('stock'); await muat(true);
+    masuk = daftarKosong = null; renderSemua(); buka('stock'); await muat(true);
   }
   const ADA_ISIAN = 'Simpan atau kosongkan dulu isian di tab Stock dan Barang Masuk.';
   const adaIsian = () => pilih.size || custom.size || centang.size;
@@ -652,6 +703,7 @@
     if (view === 'setelan') $('#sandi').focus();
     if (view === 'stock') $('#cari').focus();
     if (view === 'masuk') muatMasuk();
+    if (view === 'kosong') { batasKosong = 100; renderKosong(); muatKosong(); }
     if (view === 'riwayat') { renderRiwayat(); muatRiwayat(); }
   }
 
@@ -668,6 +720,13 @@
       pengamat.unobserve(e.target); pengamat.observe(e.target); // cek lagi bila layarnya sangat tinggi
     }, { rootMargin: '800px' });
     pengamat.observe($('#lagi'));
+    const pengamatKosong = new IntersectionObserver(([e]) => { if (e.isIntersecting) { batasKosong += 100; renderKosong(); pengamatKosong.unobserve(e.target); pengamatKosong.observe(e.target); } }, { rootMargin: '800px' });
+    pengamatKosong.observe($('#kg-lagi'));
+    $('#kg-cari').oninput = () => { batasKosong = 100; renderKosong(); };
+    const ulangKosong = () => { batasKosong = 100; renderKosong(); };
+    for (const f of ['#kg-toko', '#kg-pic', '#kg-grup', '#kg-urut']) $(f).onchange = ulangKosong;
+    $('#kg-reset').onclick = () => { for (const f of ['#kg-cari', '#kg-toko', '#kg-pic', '#kg-dari', '#kg-sampai']) $(f).value = ''; $('#kg-grup').value = 'iso'; $('#kg-urut').value = 'baru'; ulangKosong(); };
+    $('#kg-filter').onclick = e => { const b = e.target.closest('button'); if (b) { filterKosong = b.dataset.a; batasKosong = 100; renderKosong(); } };
     $('#btn-tambah').onclick = () => bukaBarang(null);
     pasangQty($('#tabel'), id => pilih.get(id) || 0, ubahPilih);
     $('#tabel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.qty input')) { e.preventDefault(); $('#cari').select(); } });
@@ -709,7 +768,7 @@
       if (d.koreksi) bukaKoreksi(d.koreksi);
     };
     $('#form-barang').oninput = e => { if (e.target.name === 'label') labelManual = true; aturLabel(); renderBeda(); };
-    $('#tinjau-list').onclick = e => { if (e.target.dataset.buang && !sibuk) buangTinjau(e.target.dataset.buang); };
+    $('#tinjau-list').onclick = e => { const b = e.target.closest('[data-buang]'); if (b && !sibuk) buangTinjau(b.dataset.buang); };
     $('#form-barang').onsubmit = simpanBarang;
     $('#form-status').onsubmit = simpanStatus;
     $$('dialog form').forEach(f => f.addEventListener('input', () => { if (!sibuk) f.querySelector('.err[role=alert]').textContent = ''; }));
@@ -717,8 +776,19 @@
     // Selama menyimpan, dialog tidak boleh ditutup. Popup sisa stok harus diputuskan lewat tombol.
     $$('dialog').forEach(d => { d.oncancel = e => { if (sibuk || d.id === 'dlg-sisa') e.preventDefault(); }; });
 
-    for (const s of ['#r-tgl', '#r-jenis', '#r-pic']) $(s).onchange = renderRiwayat;
-    $('#r-semua').onclick = () => { $('#r-tgl').value = ''; renderRiwayat(); };
+    for (const s of ['#r-jenis', '#r-pic']) $(s).onchange = renderRiwayat;
+    // Rentang tanggal tidak pernah terbalik: isian satunya ikut menyesuaikan.
+    const pasangRentang = (dari, sampai, fn) => {
+      for (const [s, lain, terbalik] of [[dari, sampai, (a, b) => a > b], [sampai, dari, (a, b) => a < b]]) $(s).onchange = () => {
+        const a = $(s).value, b = $(lain).value;
+        if (a && b && terbalik(a, b)) $(lain).value = a;
+        fn();
+      };
+    };
+    pasangRentang('#r-dari', '#r-sampai', renderRiwayat);
+    pasangRentang('#kg-dari', '#kg-sampai', ulangKosong);
+    $('#r-kini').onclick = () => { aturRentang(isoLokal(new Date())); renderRiwayat(); };
+    $('#r-semua').onclick = () => { aturRentang(''); renderRiwayat(); };
 
     $('#btn-update').onclick = bukaUpdate;
     $('#btn-cek').onclick = cekUpdate;
@@ -755,7 +825,7 @@
     const otomatis = jeda => { if (!document.hidden && !mengisi() && Date.now() - muatTerakhir > jeda) muat(); };
     setInterval(() => {
       const kini = isoLokal(new Date());
-      if (kini !== hariIni) { if ($('#r-tgl').value === hariIni) $('#r-tgl').value = kini; hariIni = kini; renderRiwayat(); }
+      if (kini !== hariIni) { if ($('#r-sampai').value === hariIni) { if ($('#r-dari').value === hariIni) $('#r-dari').value = kini; $('#r-sampai').value = kini; } hariIni = kini; renderRiwayat(); }
       otomatis(60e3);
     }, 30e3);
     window.addEventListener('focus', () => otomatis(10e3));
@@ -767,7 +837,7 @@
       Backend.saatRiwayatGagal = () => toast('Data sudah masuk ke spreadsheet, tetapi riwayat di browser ini belum bisa diperbarui.');
       const s = Backend.setelan();
       $('#panduan').open = !s.sheet;
-      $('#r-tgl').value = isoLokal(new Date());
+      aturRentang(isoLokal(new Date()));
       renderSetelan(); pasangEvent(); await renderSemua();
       buka(Backend.terhubung() ? 'stock' : 'setelan'); muat();
       const baru = sessionStorage.getItem('sb-stock-diperbarui');

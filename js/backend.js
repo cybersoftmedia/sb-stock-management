@@ -6,7 +6,7 @@
   const RETENSI_HARI = 365;
   const KUNCI_SETELAN = 'sb-stock-setelan', KUNCI_GAGAL = 'sb-stock-belum-pasti';
   const FIELD = ['id', 'tgl', 'toko', 'sku', 'nama', 'kode', 'harga', 'rumah', 'stok', 'status', 'luna', 'label', 'tab']; // tab: 1 bila dari Stok Custom
-  const VERSI_SCRIPT = 10, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 9; // samakan dengan VERSI di js/apps-script.js
+  const VERSI_SCRIPT = 12, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 11; // samakan dengan VERSI di js/apps-script.js
   const SCRIPT_LAMA = 'Belum disimpan. Script di spreadsheet masih versi lama. Minta admin memperbaruinya: Pengaturan, bagian Memperbarui script.';
   let versiScript = 0;
   /* Mode testing (simulasi) dan produksi punya koneksi, salinan stok, dan riwayat sendiri-sendiri, supaya datanya tidak pernah bercampur. */
@@ -49,6 +49,13 @@
   const simpanCache = () => tulisLokal('kv', t => t.put({ url: setelan.url, sidik, stok }, 'stok'));
 
   class GagalJaringan extends Error {}
+  let sidikKosong = '';
+  // Susunan kolom Barang Masuk berubah di versi ini, jadi script lama tidak boleh dibaca maupun ditulisi.
+  async function bacaBaru(aksi, data) {
+    if (!versiScript) await panggil('tes', {});
+    if (versiScript < VERSI_MASUK) throw new Error('Script di spreadsheet masih versi lama. Minta admin memperbaruinya di Pengaturan.');
+    return panggil(aksi, data);
+  }
 
   async function panggil(aksi, data, trx, s = setelan) {
     if (!s.url || !s.kode) throw new Error('Belum terhubung ke spreadsheet. Buka Pengaturan.');
@@ -283,7 +290,14 @@
       const { h, trx } = await tulis('kosong', data);
       await catat('kosong', h, data, trx);
     },
-    masuk: () => panggil('masuk', {}),
+    masuk: () => bacaBaru('masuk', {}),
+    /* null bila tidak ada perubahan sejak terakhir diambil. */
+    async daftarKosong() {
+      const h = await bacaBaru('daftarKosong', { sidik: sidikKosong });
+      if (h.sama) return null;
+      sidikKosong = h.sidik;
+      return h.baris.map(([tgl, toko, sku, nama, pic, ambil]) => ({ tgl, toko, sku, nama, pic, ambil }));
+    },
     async simpanMasuk(aksi, data) {
       const { h, trx } = await tulis(aksi, data);
       await catat(aksi, h, data, trx);

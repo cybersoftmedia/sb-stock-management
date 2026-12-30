@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.2.3">
+<link rel="stylesheet" href="css/style.css?v=1.5.2">
 </head>
 <body>
 <div class="atas">
@@ -15,6 +15,7 @@
     <button data-view="stock">Stock</button>
     <button data-view="custom">Stok Custom</button>
     <button data-view="masuk">Barang Masuk</button>
+    <button data-view="kosong">Barang Kosong</button>
     <button data-view="riwayat">Riwayat</button>
     <button data-view="setelan">Pengaturan</button>
   </nav>
@@ -57,11 +58,32 @@
     <div class="kartu"><table id="m-tabel"></table></div>
   </section>
 
+  <section id="view-kosong" hidden>
+    <div class="toolbar">
+      <input id="kg-cari" class="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, toko, atau PIC" aria-label="Cari barang kosong">
+      <div id="kg-filter" class="seg" role="group" aria-label="Status ambil"><button data-a="Belum">Belum ambil</button><button data-a="Sudah">Sudah ambil</button><button data-a="">Semua</button></div>
+      <button id="kg-reset">Reset</button>
+    </div>
+    <div class="toolbar">
+      <label>Toko <select id="kg-toko"></select></label>
+      <label>PIC <select id="kg-pic"></select></label>
+      <label>Dari <input id="kg-dari" type="date"></label>
+      <label>Sampai <input id="kg-sampai" type="date"></label>
+      <label>Kelompokkan <select id="kg-grup"><option value="iso">Per tanggal</option><option value="toko">Per toko</option><option value="pic">Per PIC</option><option value="">Tidak</option></select></label>
+      <label>Urutkan <select id="kg-urut"><option value="baru">Tanggal terbaru</option><option value="lama">Tanggal terlama</option><option value="toko">Toko A-Z</option><option value="pic">PIC A-Z</option></select></label>
+    </div>
+    <p id="kg-info" class="hint"></p>
+    <div class="kartu"><table id="kg-tabel"></table></div>
+    <p id="kg-lagi" class="hint"></p>
+  </section>
+
   <section id="view-riwayat" hidden>
     <div class="toolbar">
-      <label>Tanggal <input id="r-tgl" type="date"></label>
+      <label>Dari <input id="r-dari" type="date"></label>
+      <label>Sampai <input id="r-sampai" type="date"></label>
       <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option><option>PINDAH KE STOCK</option><option>CEK BARANG MASUK</option><option>GABUNG KE STOCK</option><option>KOSONGKAN BARANG MASUK</option></select></label>
       <label>PIC <select id="r-pic"></select></label>
+      <button id="r-kini">Hari ini</button>
       <button id="r-semua">Semua tanggal</button>
     </div>
     <p class="hint">Salah input? Tekan Koreksi pada penjualan 7 hari terakhir. <span id="r-asal"></span></p>
@@ -252,10 +274,10 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.2.3"></script>
-<script src="js/versi.js?v=1.2.3"></script>
-<script src="js/pembaruan.js?v=1.2.3"></script>
-<script src="js/backend.js?v=1.2.3"></script>
-<script src="js/app.js?v=1.2.3"></script>
+<script src="js/apps-script.js?v=1.5.2"></script>
+<script src="js/versi.js?v=1.5.2"></script>
+<script src="js/pembaruan.js?v=1.5.2"></script>
+<script src="js/backend.js?v=1.5.2"></script>
+<script src="js/app.js?v=1.5.2"></script>
 </body>
 </html>

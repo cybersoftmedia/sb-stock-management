@@ -10,10 +10,14 @@ Aplikasi stok berbasis HTML dengan Google Spreadsheet sebagai database. Tidak pe
 
 ## Barang Masuk
 
-1. Isi tab **Barang Masuk** di spreadsheet: SKU, harga baru, dan stok masuk. Nama, kode, harga lama, dan stok lama terisi sendiri bila SKU ada di tab Stock.
+1. Isi tab **Barang Masuk** di spreadsheet: SKU dan stok masuk, serta kode baru dan harga baru bila berubah. Nama, kode lama, harga lama, dan stok lama terisi sendiri bila SKU ada di tab Stock.
 2. Karyawan menghitung barang, lalu mencentang yang cocok di menu **Barang Masuk**.
 3. Admin menekan **Gabungkan ke Stock**. Hanya baris yang sudah dicek dan belum digabungkan yang diproses.
 4. Setelah diperiksa, admin menekan **Kosongkan Barang Masuk**.
+
+## Barang Kosong
+
+Menu **Barang Kosong** hanya menampilkan isi tab dengan nama yang sama. Status diambil atau belum diubah di kolom **SUDAH AMBIL** pada spreadsheet.
 
 ## Memperbarui
 

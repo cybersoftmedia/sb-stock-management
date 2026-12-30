@@ -159,7 +159,7 @@ main { padding-bottom: calc(var(--dock, 0px) + 100px); }
 .tanda.ya { color: #14653a; background: #dff3e6; }
 #sc-info { margin-bottom: 10px; }
 #tinjau-list .baris { grid-template-columns: minmax(0, 1fr) auto auto; }
-#tinjau-list .buang { grid-column: 3; grid-row: 1 / span 2; padding: 6px 8px; font-size: 14px; color: var(--red); }
+#tinjau-list .buang { grid-column: 3; grid-row: 1 / span 2; padding: 6px; display: flex; color: var(--red); }
 .grid select { font-weight: 400; font-size: 15px; width: 100%; }
 form.pindah .wajib::after { content: " *"; color: var(--red); }
 @media (max-width: 480px) {
@@ -184,10 +184,57 @@ form.pindah .wajib::after { content: " *"; color: var(--red); }
   #m-tabel thead .pilih { display: flex; align-items: center; gap: 12px; padding: 0; width: auto; border: 0; }
   #m-tabel thead .pilih::after { content: "Centang semua"; }
   #m-tabel tbody tr { grid-template-columns: 32px 1fr 1fr; align-items: start; }
-  #m-tabel td.nama { grid-column: 2 / -1; }
-  #m-tabel td.harga { grid-column: 2 / -1; }
-  #m-tabel td[data-label] { text-align: left; }
-  #m-tabel td[data-label]::before { content: attr(data-label) " "; display: block; color: var(--soft); font-size: 13px; }
-  #m-tabel td[data-label="Stok lama"] { grid-column: 2; }
+  #m-tabel td.nama, #m-tabel td.harga { grid-column: 2 / -1; }
+  #m-tabel td[data-label], #kg-tabel td[data-label] { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  #m-tabel td[data-label]::before, #kg-tabel td[data-label]::before { content: attr(data-label); display: block; color: var(--soft); font-size: 13px; }
+  #m-tabel td.kode { grid-column: 2; }
+  #m-tabel td.harga { grid-column: 3; }
+  #m-tabel td.num:last-child { grid-column: 2 / -1; }
+  #kg-tabel .kg-tgl { order: 0; }
+  #kg-tabel .kg-status { order: 1; text-align: right; }
+  #kg-tabel td.nama { order: 2; }
+  #kg-tabel td[data-label] { order: 3; }
   #m-tabel td.pesan { grid-column: 1 / -1; }
+}
+.kg-tgl, .kode { white-space: nowrap; }
+.kg-tgl { color: var(--soft); }
+.kg-status .tanda { margin: 0; white-space: nowrap; }
+.tanda.belum { color: #7a4b00; background: var(--yellow-l); }
+#kg-info { margin-bottom: 10px; }
+#kg-lagi { padding: 18px; text-align: center; }
+@media (min-width: 701px) and (max-width: 1080px) {
+  header { height: auto; flex-wrap: wrap; gap: 4px 16px; padding: 10px 24px 8px; justify-content: space-between; }
+  nav { order: 3; flex-basis: 100%; }
+}
+
+/* Dropdown: panah dan ukuran digambar sendiri, supaya sama di Chrome, Edge, Firefox, dan Safari. */
+select {
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  min-height: 42px; padding: 8px 36px 8px 12px; line-height: 1.4; cursor: pointer; text-overflow: ellipsis;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%235d6980' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 13px center / 11px 8px;
+}
+select::-ms-expand { display: none; }
+select:hover { border-color: var(--blue); }
+select:disabled { opacity: .6; cursor: default; }
+option { color: #172033; background: #fff; }
+input[type=date] { min-height: 42px; }
+.toolbar > label > select, .toolbar > label > input { min-height: 44px; }
+#r-jenis { max-width: 230px; }
+@media (forced-colors: active) { select { -webkit-appearance: auto; appearance: auto; padding-right: 12px; background-image: none; } }
+@media (max-width: 700px) {
+  #view-riwayat .toolbar, #view-stock .toolbar { display: grid; grid-template-columns: 1fr 1fr; }
+  #view-stock #cari, #view-stock .seg, #view-stock #btn-tambah { grid-column: 1 / -1; order: 0; }
+  #view-riwayat .toolbar > label, #view-stock .toolbar > label { display: grid; gap: 4px; font-size: 13px; }
+  #view-riwayat .toolbar select, #view-riwayat .toolbar input, #view-stock .toolbar select { width: 100%; max-width: none; font-size: 15px; }
+}
+
+.grup td { background: #eef1f7; font-weight: 600; padding: 9px 14px; }
+.grup span { margin-left: 8px; font-weight: 400; font-size: 13px; color: var(--soft); }
+@media (max-width: 700px) {
+  #view-kosong .toolbar + .toolbar { display: grid; grid-template-columns: 1fr 1fr; }
+  #view-kosong .toolbar > label { display: grid; gap: 4px; font-size: 13px; }
+  #view-kosong .toolbar select, #view-kosong .toolbar input[type=date] { width: 100%; font-size: 15px; }
+  #kg-reset { order: 2; flex: 1; }
+  tbody tr.grup { display: block; padding: 0; }
+  tbody tr.grup td { display: block; }
 }
