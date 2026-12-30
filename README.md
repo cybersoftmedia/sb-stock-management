@@ -17,7 +17,7 @@ Aplikasi stok berbasis HTML dengan Google Spreadsheet sebagai database. Tidak pe
 
 ## Barang Kosong
 
-Menu **Barang Kosong** hanya menampilkan isi tab dengan nama yang sama. Status diambil atau belum diubah di kolom **SUDAH AMBIL** pada spreadsheet.
+Menu **Barang Kosong** hanya menampilkan isi tab dengan nama yang sama. Status diambil atau belum diubah di kolom **SUDAH AMBIL** pada spreadsheet. **Saran order** dihitung dari kolom **STOK MINIMAL** di tab Stock dikurangi stok toko saat ini, dan hanya sebagai rekomendasi.
 
 ## Notes
 

@@ -5,8 +5,8 @@
   'use strict';
   const RETENSI_HARI = 365;
   const KUNCI_SETELAN = 'sb-stock-setelan', KUNCI_GAGAL = 'sb-stock-belum-pasti';
-  const FIELD = ['id', 'tgl', 'toko', 'sku', 'nama', 'kode', 'harga', 'rumah', 'stok', 'status', 'luna', 'label', 'tab']; // tab: 1 bila dari Stok Custom
-  const VERSI_SCRIPT = 13, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 11, VERSI_NOTES = 13; // samakan dengan VERSI di js/apps-script.js
+  const FIELD = ['id', 'tgl', 'toko', 'sku', 'nama', 'kode', 'harga', 'rumah', 'stok', 'status', 'luna', 'label', 'tab', 'min']; // tab: 1 bila dari Stok Custom, min: stok minimal
+  const VERSI_SCRIPT = 14, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 11, VERSI_NOTES = 13, VERSI_MIN = 14; // samakan dengan VERSI di js/apps-script.js
   const SCRIPT_LAMA = 'Belum disimpan. Script di spreadsheet masih versi lama. Minta admin memperbaruinya: Pengaturan, bagian Memperbarui script.';
   let versiScript = 0;
   /* Mode testing (simulasi) dan produksi punya koneksi, salinan stok, dan riwayat sendiri-sendiri, supaya datanya tidak pernah bercampur. */
@@ -78,7 +78,7 @@
   async function tulis(aksi, data) {
     // Script lama mengabaikan tanggal koreksi tetapi tetap menyimpan, jadi versinya harus dicek sebelum mengirim.
     // Aksi lain tetap jalan dengan script lama selama susunan kolomnya masih cocok (dicek oleh 'tes').
-    const perlu = aksi === 'koreksi' ? VERSI_KOREKSI : aksi === 'selesaiNote' ? VERSI_NOTES : /Masuk$/.test(aksi) ? VERSI_MASUK : data.baru || ['tambah', 'ubah', 'pindah', 'status'].includes(aksi) ? VERSI_KOLOM : 0;
+    const perlu = aksi === 'koreksi' ? VERSI_KOREKSI : aksi === 'selesaiNote' ? VERSI_NOTES : data.isi?.min !== undefined ? VERSI_MIN : /Masuk$/.test(aksi) ? VERSI_MASUK : data.baru || ['tambah', 'ubah', 'pindah', 'status'].includes(aksi) ? VERSI_KOLOM : 0;
     if (versiScript < Math.max(perlu, VERSI_KOREKSI)) {
       await panggil('tes', {});
       if (versiScript < perlu) throw new Error(SCRIPT_LAMA);

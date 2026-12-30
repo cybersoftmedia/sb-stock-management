@@ -305,12 +305,12 @@
   }
 
   /* ---------- Tambah, ubah, hapus ---------- */
-  const LABEL = { nama: 'Nama', sku: 'SKU', kode: 'Kode', toko: 'Toko', harga: 'Harga', stok: 'Stok toko', rumah: 'Stok rumah', luna: 'Is Luna', label: 'Is Labeled' };
+  const LABEL = { nama: 'Nama', sku: 'SKU', kode: 'Kode', toko: 'Toko', harga: 'Harga', stok: 'Stok toko', min: 'Stok minimal', rumah: 'Stok rumah', luna: 'Is Luna', label: 'Is Labeled' };
   const WAJIB_STOCK = ['nama', 'sku', 'kode', 'harga', 'stok'];
   // "45.000" menjadi angka, "45000/30000" tetap teks.
   function nilaiIsian(k, t) {
     if (k === 'harga') { const a = t.replace(/^Rp\s*/i, ''); return /^\d+$|^\d{1,3}(\.\d{3})+$/.test(a) ? angka(a) : t; }
-    if (k === 'stok' || k === 'rumah') return /^-?\d+$/.test(t) ? Number(t) : t;
+    if (k === 'stok' || k === 'rumah' || k === 'min') return /^-?\d+$/.test(t) ? Number(t) : t;
     return t;
   }
   function bacaForm() {
@@ -320,11 +320,11 @@
   // Hanya isian yang benar-benar diubah yang dikirim, supaya nilai lain di spreadsheet tidak tersentuh.
   function kunciBeda() {
     const s = editAsal, d = bacaForm();
-    return Object.keys(LABEL).filter(k => String(s[k]).trim() !== String(d[k]));
+    return Object.keys(LABEL).filter(k => String(s[k] ?? '').trim() !== String(d[k]));
   }
   function hitungBeda() {
     if (modeForm !== 'ubah') return [];
-    const s = editAsal, d = bacaForm(), t = x => x === '' ? '(kosong)' : x;
+    const s = editAsal, d = bacaForm(), t = x => (x ?? '') === '' ? '(kosong)' : x;
     return kunciBeda().map(k => `${LABEL[k]}: ${t(s[k])} → ${t(d[k])}`);
   }
   function renderBeda() {
@@ -362,12 +362,13 @@
   async function simpanBarang(e) {
     e.preventDefault();
     const data = bacaForm(), pic = ambilPic('pb'), beda = hitungBeda(), err = $('#err-barang');
-    const kunci = modeForm === 'ubah' ? kunciBeda() : Object.keys(LABEL);
+    const kunci = modeForm === 'ubah' ? kunciBeda() : Object.keys(LABEL).filter(k => k !== 'min' || data.min !== '' || nilai(editAsal.min));
     if (!data.nama) { err.textContent = 'Nama barang wajib diisi.'; return; }
     const kurang = modeForm === 'pindah' ? WAJIB_STOCK.filter(k => data[k] === '') : [];
     if (kurang.length) { err.textContent = 'Lengkapi dulu: ' + kurang.map(k => LABEL[k]).join(', ') + '.'; $('#form-barang').elements[kurang[0]].focus(); return; }
     if (modeForm === 'ubah' && !beda.length) { err.textContent = 'Belum ada yang diubah.'; return; }
     for (const k of ['stok', 'rumah']) if (kunci.includes(k) && data[k] !== '' && typeof data[k] !== 'number') { err.textContent = LABEL[k] + ' harus berupa angka.'; return; }
+    if (kunci.includes('min') && data.min !== '' && !(data.min >= 0)) { err.textContent = 'Stok minimal harus berupa angka, paling kecil 0.'; return; }
     if (kunci.includes('stok') && data.stok === '') { err.textContent = 'Stok toko wajib diisi.'; return; }
     if (!pic) { err.textContent = 'Pilih PIC terlebih dahulu.'; return; }
     const isi = Object.fromEntries(kunci.map(k => [k, data[k]]));
@@ -535,6 +536,22 @@
     el.innerHTML = '<option value="">Semua</option>' + isi.map(x => `<option>${esc(x)}</option>`).join('');
     el.value = lama;
   }
+  /* Saran order = stok minimal dikurangi stok toko saat ini. Barang yang sama bisa tercatat di beberapa tanggal,
+     jadi jumlahnya hanya ditulis di catatan terbaru supaya tidak terhitung dua kali. */
+  function hitungSaran(semua) {
+    const peta = new Map(), kunci = (a, b) => rapiBesar(a) + '|' + rapiBesar(b), hasil = new Map(), sudah = new Map();
+    const isi = (k, s) => peta.set(k, peta.has(k) && peta.get(k) !== s ? null : s); // null: dipakai lebih dari satu barang
+    for (const s of Backend.stock()) if (s.status !== 'DIHAPUS') { isi(kunci(s.sku, s.nama), s); if (s.sku) isi('sku ' + rapiBesar(s.sku), s); isi('nama ' + rapiBesar(s.nama), s); }
+    for (const x of semua) {
+      if (x.ambil === 'Sudah') continue;
+      const s = peta.get(kunci(x.sku, x.nama)) || (x.sku && peta.get('sku ' + rapiBesar(x.sku))) || peta.get('nama ' + rapiBesar(x.nama));
+      if (!s || typeof s.min !== 'number') continue;
+      const jumlah = Math.max(0, s.min - nilai(s.stok)), ket = `Stok ${nilai(s.stok)}, minimal ${s.min}`;
+      if (sudah.has(s.id)) hasil.set(x, { teks: '-', ket: 'Lihat catatan ' + sudah.get(s.id) });
+      else { hasil.set(x, { teks: jumlah || 'Cukup', ket, jumlah }); sudah.set(s.id, x.tgl); }
+    }
+    return hasil;
+  }
   function renderKosong() {
     const kata = $('#kg-cari').value.toLowerCase().split(/\s+/).filter(Boolean), semua = daftarKosong || [];
     isiPilihan('#kg-toko', semua.map(x => x.toko)); isiPilihan('#kg-pic', semua.flatMap(x => x.pic ? x.pic.split(', ') : ['']));
@@ -542,16 +559,16 @@
     const saring = kata.length || toko || pic || dari || sampai;
     const list = semua.filter(x => (!filterKosong || x.ambil === filterKosong) && (!toko || (x.toko || KOSONG) === toko) && (!pic || (x.pic ? x.pic.split(', ') : [KOSONG]).includes(pic))
       && (!dari || x.iso >= dari) && (!sampai || (x.iso && x.iso <= sampai)) && kata.every(k => (x.nama + ' ' + x.sku + ' ' + x.toko + ' ' + x.pic).toLowerCase().includes(k))).sort(URUT[urut]);
-    const jumlah = new Map();
+    const jumlah = new Map(), saran = hitungSaran(semua);
     if (grup) { list.sort(grup === 'iso' && urut !== 'lama' ? URUT.baru : banding(grup)); for (const x of list) jumlah.set(x[grup], (jumlah.get(x[grup]) || 0) + 1); }
     const judulGrup = x => grup === 'iso' ? (x.iso ? new Date(x.iso + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanpa tanggal') : x[grup] || (grup === 'toko' ? 'Tanpa toko' : 'Tanpa PIC');
     $$('#kg-filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === filterKosong));
-    $('#kg-info').textContent = kosongGagal && daftarKosong ? 'Daftar gagal diperbarui: ' + kosongGagal : !daftarKosong ? '' : `${list.length.toLocaleString('id-ID')} barang. Status ambil diubah di kolom SUDAH AMBIL pada tab Barang Kosong di spreadsheet.`;
+    $('#kg-info').textContent = kosongGagal && daftarKosong ? 'Daftar gagal diperbarui: ' + kosongGagal : !daftarKosong ? '' : `${list.length.toLocaleString('id-ID')} barang. Status ambil diubah di kolom SUDAH AMBIL pada tab Barang Kosong di spreadsheet. Saran order = stok minimal dikurangi stok toko sekarang.`;
     const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !daftarKosong ? kosongGagal || 'Memuat Barang Kosong…' : !semua.length ? 'Belum ada barang kosong.' : !saring && filterKosong === 'Belum' ? 'Semua barang sudah diambil.' : 'Tidak ada barang yang cocok.';
-    $('#kg-tabel').innerHTML = '<thead><tr><th>Tanggal</th><th>Barang</th><th>Toko</th><th>PIC</th><th>Status</th></tr></thead><tbody>'
-      + (list.slice(0, batasKosong).map((x, i) => `${grup && (!i || list[i - 1][grup] !== x[grup]) ? `<tr class="grup"><td colspan="5">${esc(judulGrup(x))} <span>${jumlah.get(x[grup]).toLocaleString('id-ID')} barang</span></td></tr>` : ''}<tr><td class="kg-tgl">${esc(x.tgl)}</td><td class="nama"><b>${esc(x.nama)}</b><small>${esc(x.sku || 'Tanpa SKU')}</small></td>
-          <td data-label="Toko">${esc(x.toko || '-')}</td><td data-label="PIC">${esc(x.pic || '-')}</td><td class="kg-status"><span class="tanda${x.ambil === 'Sudah' ? ' ya' : ' belum'}">${x.ambil === 'Sudah' ? 'Sudah ambil' : 'Belum order'}</span></td></tr>`).join('')
-        || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
+    $('#kg-tabel').innerHTML = '<thead><tr><th>Tanggal</th><th>Barang</th><th>Toko</th><th>PIC</th><th class="num">Saran order</th><th>Status</th></tr></thead><tbody>'
+      + (list.slice(0, batasKosong).map((x, i) => `${grup && (!i || list[i - 1][grup] !== x[grup]) ? `<tr class="grup"><td colspan="6">${esc(judulGrup(x))} <span>${jumlah.get(x[grup]).toLocaleString('id-ID')} barang</span></td></tr>` : ''}<tr><td class="kg-tgl">${esc(x.tgl)}</td><td class="nama"><b>${esc(x.nama)}</b><small>${esc(x.sku || 'Tanpa SKU')}</small></td>
+          <td data-label="Toko">${esc(x.toko || '-')}</td><td data-label="PIC">${esc(x.pic || '-')}</td><td class="num kg-saran" data-label="Saran order"><b>${esc(saran.get(x)?.teks ?? '-')}</b>${saran.has(x) ? `<small>${esc(saran.get(x).ket)}</small>` : ''}</td><td class="kg-status"><span class="tanda${x.ambil === 'Sudah' ? ' ya' : ' belum'}">${x.ambil === 'Sudah' ? 'Sudah ambil' : 'Belum order'}</span></td></tr>`).join('')
+        || `<tr><td colspan="6" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
     $('#kg-lagi').hidden = list.length <= batasKosong; $('#kg-lagi').textContent = 'Memuat barang berikutnya…';
   }
 
@@ -746,7 +763,7 @@
   }
 
   /* ---------- Umum ---------- */
-  function renderSemua() { renderTabel(); renderStokCustom(); return renderRiwayat(); }
+  function renderSemua() { renderTabel(); renderStokCustom(); if (!$('#view-kosong').hidden) renderKosong(); return renderRiwayat(); }
   function buka(view) {
     $$('main>section').forEach(s => { s.hidden = s.id !== 'view-' + view; });
     $$('#nav button').forEach(b => b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));

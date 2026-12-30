@@ -200,6 +200,8 @@ tr.terkunci input { cursor: not-allowed; }
 }
 .kg-tgl, .kode { white-space: nowrap; }
 .kg-tgl { color: var(--soft); }
+.kg-saran b { font-weight: 600; }
+.kg-saran small { display: block; color: var(--soft); font-size: 13px; }
 .kg-status .tanda { margin: 0; white-space: nowrap; }
 .tanda.belum { color: #7a4b00; background: var(--yellow-l); }
 #kg-info { margin-bottom: 10px; }
@@ -262,3 +264,4 @@ textarea:focus { border-color: var(--blue); outline: 3px solid #2f6fe033; outlin
 .note-balas { justify-self: stretch; border-top: 1px solid var(--garis); padding-top: 10px; display: grid; gap: 3px; }
 #dlg-note #note-teks { max-height: 30vh; overflow: auto; }
 #nt-info:not(:empty) { margin-bottom: 10px; }
+@media (max-width: 700px) { #kg-tabel td.kg-saran { grid-column: 1 / -1; } }
