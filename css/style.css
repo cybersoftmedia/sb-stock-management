@@ -172,6 +172,8 @@ form.pindah .wajib::after { content: " *"; color: var(--red); }
 .form-koneksi { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
 .form-koneksi h3 { margin: 0; font-size: 15px; }
 #m-info { margin-bottom: 10px; }
+tr.terkunci, tr.terkunci:hover { background: #eceff4; }
+tr.terkunci input { cursor: not-allowed; }
 .pilih { width: 46px; }
 .pilih input { width: 20px; height: 20px; margin: 0; display: block; }
 .tanda.baru { color: var(--blue-d); background: var(--blue-l); }
@@ -202,9 +204,11 @@ form.pindah .wajib::after { content: " *"; color: var(--red); }
 .tanda.belum { color: #7a4b00; background: var(--yellow-l); }
 #kg-info { margin-bottom: 10px; }
 #kg-lagi { padding: 18px; text-align: center; }
-@media (min-width: 701px) and (max-width: 1080px) {
+@media (min-width: 701px) and (max-width: 1220px) {
   header { height: auto; flex-wrap: wrap; gap: 4px 16px; padding: 10px 24px 8px; justify-content: space-between; }
   nav { order: 3; flex-basis: 100%; }
+  nav { gap: 0; }
+  nav button { padding-inline: 8px; }
 }
 
 /* Dropdown: panah dan ukuran digambar sendiri, supaya sama di Chrome, Edge, Firefox, dan Safari. */
@@ -238,3 +242,23 @@ input[type=date] { min-height: 42px; }
   tbody tr.grup { display: block; padding: 0; }
   tbody tr.grup td { display: block; }
 }
+
+textarea { font: inherit; color: inherit; width: 100%; padding: 9px 11px; background: var(--paper); border: 1px solid var(--garis); border-radius: 8px; resize: vertical; }
+textarea:focus { border-color: var(--blue); outline: 3px solid #2f6fe033; outline-offset: 0; }
+.isian textarea { font-weight: 400; font-size: 15px; }
+#lonceng { position: relative; display: flex; margin-left: 6px; padding: 9px; color: var(--soft); }
+#lonceng.ada { color: #6b4700; background: var(--yellow); border-color: #e0b800; }
+#lonceng.ada:hover { background: #ffdf33; }
+#lonceng.ada path { fill: #ffc400; }
+/* Bergoyang sebentar, lalu diam beberapa detik, supaya terlihat tanpa mengganggu seharian. */
+#lonceng.ada svg { transform-origin: 50% 10%; animation: goyang 4s ease-in-out infinite; }
+@keyframes goyang { 0%, 30%, 100% { transform: rotate(0); } 4%, 12%, 20% { transform: rotate(18deg); } 8%, 16%, 24% { transform: rotate(-18deg); } }
+@media (prefers-reduced-motion: reduce) { #lonceng.ada svg { animation: none; } }
+#n-notes { position: absolute; top: -7px; right: -7px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; }
+.note { max-width: 760px; padding: 16px 18px; margin-bottom: 12px; display: grid; gap: 8px; justify-items: start; }
+.note-teks { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note > .note-teks { font-size: 16px; }
+.note.selesai { background: #eceff4; }
+.note-balas { justify-self: stretch; border-top: 1px solid var(--garis); padding-top: 10px; display: grid; gap: 3px; }
+#dlg-note #note-teks { max-height: 30vh; overflow: auto; }
+#nt-info:not(:empty) { margin-bottom: 10px; }

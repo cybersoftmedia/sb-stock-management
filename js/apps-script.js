@@ -1,14 +1,15 @@
 /* Isi script untuk Google Apps Script. Disalin lewat tombol "Salin script" di Pengaturan.
    Jangan memakai tanda backtick atau dolar-kurawal di dalam script ini. */
 window.APPS_SCRIPT = String.raw`/** SB Stock - penghubung aplikasi dengan spreadsheet ini. */
-const TAB = { stock: 'Stock', custom: 'Stok Custom', keluar: 'Barang Keluar', kosong: 'Barang Kosong', turnover: 'Turnover', baru: 'Barang Baru', masuk: 'Barang Masuk', log: 'TEMP_LOGS' };
+const TAB = { stock: 'Stock', custom: 'Stok Custom', keluar: 'Barang Keluar', kosong: 'Barang Kosong', turnover: 'Turnover', baru: 'Barang Baru', masuk: 'Barang Masuk', notes: 'Notes', log: 'TEMP_LOGS' };
 const STATUS = ['PUBLISH', 'PENDING REVIEW', 'DIHAPUS'];
 const KOLOM = { tgl: 1, toko: 2, sku: 3, nama: 4, kode: 5, harga: 6, rumah: 7, stok: 8, status: 9, id: 10, luna: 11, label: 12 };
-const VERSI = 12; // samakan dengan VERSI_SCRIPT di js/backend.js
+const VERSI = 13; // samakan dengan VERSI_SCRIPT di js/backend.js
 const LEBAR = 12; // jumlah kolom tab Stock dan Stok Custom yang dipakai aplikasi
 const JUDUL_TAMBAHAN = ['STATUS', 'ID', 'IS LUNA', 'IS LABELED'], SUDAH_BELUM = ['Sudah', 'Belum'];
 const JUDUL_MASUK = ['SKU', 'NAMA BARANG', 'KODE LAMA', 'HARGA LAMA', 'STOK LAMA', 'KODE BARU', 'HARGA BARU', 'STOK MASUK', 'SUDAH CEK', 'SUDAH UPDATE'];
 const MASUK = { kodeBaru: 6, cek: 9, update: 10 }; // nomor kolom di tab Barang Masuk
+const JUDUL_NOTES = ['CATATAN', 'UNTUK', 'MULAI TAMPIL', 'STATUS', 'BALASAN', 'PIC', 'WAKTU SELESAI'];
 const KOLOM_AMBIL = 10; // SUDAH AMBIL di tab Barang Kosong
 const MAKS_MASUK = 150; // baris Barang Masuk per kiriman, samakan dengan js/app.js
 const ZONA_TOKO = 'Asia/Jakarta'; // WITA: Asia/Makassar, WIT: Asia/Jayapura
@@ -53,6 +54,7 @@ function siapkan() {
       sh.getRange(2, KOLOM.luna, n, 2).setDataValidation(pilihan_(SUDAH_BELUM));
     });
     gabungLogLama_();
+    siapkanNotes_();
     const pesan = 'Spreadsheet siap.\nTanggal hari ini: ' + Utilities.formatDate(new Date(), ZONA_TOKO, 'dd-MM-yyyy HH:mm') + '\nKode akses: ' + kodeAkses_();
     Logger.log(pesan);
     return pesan;
@@ -131,6 +133,37 @@ function siapkanMasuk_() {
   sh.getRange(2, MASUK.cek, baris, 2).setDataValidation(pilihan_(SUDAH_BELUM));
 }
 
+function judulNotes_(sh) { return sh.getRange(1, 1, 1, JUDUL_NOTES.length).getDisplayValues()[0].join('|'); }
+/** Tugas singkat dari admin. Admin mengisi CATATAN; balasan dan statusnya diisi lewat SB Stock. */
+function siapkanNotes_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), n = JUDUL_NOTES.length;
+  let sh = ss.getSheetByName(TAB.notes);
+  if (!sh) sh = ss.insertSheet(TAB.notes, tab_('masuk').getIndex());
+  if (sh.getLastRow() === 0) {
+    tab_('stock').getRange(1, 1).copyTo(sh.getRange(1, 1, 1, n), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    sh.getRange(1, 1, 1, n).setNumberFormat('@').setValues([JUDUL_NOTES]);
+    sh.setFrozenRows(1);
+  }
+  if (judulNotes_(sh) !== JUDUL_NOTES.join('|')) throw new Error('Tab Notes sudah dipakai untuk hal lain. Ganti dulu nama tab itu, lalu jalankan siapkan lagi.');
+  const baris = sh.getMaxRows() - 1;
+  sh.getRange(1, 1, 1, n).setNotes([['Tulis tugasnya di sini. Untuk tugas baru, pakai baris baru.', 'Boleh dikosongkan bila untuk semua karyawan.', 'Terisi hari ini. Ganti dengan tanggal lain bila tugasnya baru boleh tampil nanti.', 'Terisi sendiri. Ubah kembali ke Belum bila tugasnya harus dikerjakan ulang.', 'Diisi karyawan lewat SB Stock.', 'Terisi sendiri.', 'Terisi sendiri.']]);
+  [420, 120, 130, 100, 360, 100, 150].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  ['@', '@', FMT_TGL, '@', '@', '@', 'dd-mm-yyyy hh:mm'].forEach(function (f, i) { sh.getRange(2, i + 1, baris, 1).setNumberFormat(f); });
+  sh.getRange(2, 1, baris, n).setVerticalAlignment('top').setWrap(true);
+  sh.getRange(2, 3, baris, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(false).build());
+  sh.getRange(2, 4, baris, 1).setDataValidation(pilihan_(['Belum', 'Selesai']));
+}
+/** Catatan yang baru diketik langsung mendapat tanggal hari ini dan status Belum. */
+function editNotes_(r) {
+  const sh = r.getSheet(), atas = Math.max(2, r.getRow()), n = Math.min(r.getRow() + r.getNumRows() - 1, sh.getLastRow()) - atas + 1;
+  if (n < 1 || r.getColumn() > 1 || judulNotes_(sh) !== JUDUL_NOTES.join('|')) return;
+  sh.getRange(atas, 1, n, 4).getValues().forEach(function (x, i) {
+    if (String(x[0]).trim() === '') return;
+    if (x[2] === '') sh.getRange(atas + i, 3).setValue(hariIni_());
+    if (x[3] === '') sh.getRange(atas + i, 4).setValue('Belum');
+  });
+}
+
 /** Menambah satu kolom setelah nama PIC. Kolom lain tidak diubah, hanya bergeser.
     Pemasangan pertama: baris berlatar kuning dianggap sudah diambil. Hanya satu kali; setelah itu yang berlaku isi kolomnya. */
 function siapkanKosong_() {
@@ -176,6 +209,7 @@ function gabungLogLama_() {
 function onEdit(e) {
   const nama = e.range.getSheet().getName();
   if (nama === TAB.masuk) editMasuk_(e.range);
+  else if (nama === TAB.notes) editNotes_(e.range);
   else if (nama === TAB.stock || nama === TAB.custom) editStok_(e);
 }
 
@@ -229,7 +263,7 @@ function doPost(e) {
   try {
     const m = JSON.parse(e.postData.contents);
     if (m.kode !== kodeAkses_()) throw new Error('Kode akses salah. Periksa Pengaturan.');
-    const aksi = { tes: tes_, stok: stok_, cek: cek_, jual: jual_, kosong: kosong_, tambah: tambah_, ubah: ubah_, status: status_, koreksi: koreksi_, pindah: pindah_, masuk: masuk_, daftarKosong: daftarKosong_, cekMasuk: cekMasuk_, gabungMasuk: gabungMasuk_, kosongkanMasuk: kosongkanMasuk_, riwayat: riwayat_ };
+    const aksi = { tes: tes_, stok: stok_, cek: cek_, jual: jual_, kosong: kosong_, tambah: tambah_, ubah: ubah_, status: status_, koreksi: koreksi_, pindah: pindah_, masuk: masuk_, daftarKosong: daftarKosong_, cekMasuk: cekMasuk_, gabungMasuk: gabungMasuk_, kosongkanMasuk: kosongkanMasuk_, riwayat: riwayat_, notes: notes_, selesaiNote: selesaiNote_ };
     if (!Object.prototype.hasOwnProperty.call(aksi, m.aksi)) throw new Error('Aksi tidak dikenal.');
     hasil = { ok: true, versi: VERSI, data: aksi[m.aksi](m.data || {}, m.trx) };
   } catch (err) {
@@ -709,6 +743,7 @@ function cekMasuk_(d, trx) {
   return sekali_(trx, d, function () {
     const pic = pic_(d.pic), sh = tab_('masuk'), baris = cocokMasuk_(d.items);
     baris.forEach(function (x) { if (x.update === 'Sudah') throw new Error(x.nama + ' sudah digabungkan ke Stock, jadi tanda ceknya tidak bisa diubah.'); });
+    baris.forEach(function (x, i) { if (x.cek === 'Sudah' && rapiYa_(d.items[i].cek) === 'Belum') throw new Error((x.nama || x.sku) + ' sudah dicek. Tandanya hanya bisa dibatalkan di spreadsheet.'); });
     const isi = baris.map(function (x, i) {
       const cek = rapiYa_(d.items[i].cek);
       sh.getRange(x.no, MASUK.cek).setValue(cek);
@@ -769,6 +804,43 @@ function kosongkanMasuk_(d, trx) {
     sh.insertRowsAfter(sh.getMaxRows(), baris.length); // jumlah baris kosong untuk diisi tetap sama
     baris.map(function (x) { return x.no; }).sort(function (a, b) { return b - a; }).forEach(function (no) { sh.deleteRow(no); });
     return { log: ['KOSONGKAN BARANG MASUK', pic, baris.length + ' barang'], hasil: { baris: catatan } };
+  });
+}
+
+/* ---------- Notes ---------- */
+function bacaNotes_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TAB.notes);
+  if (!sh || judulNotes_(sh) !== JUDUL_NOTES.join('|')) throw new Error('Tab Notes belum disiapkan. Minta admin menjalankan fungsi siapkan di Apps Script.');
+  const n = sh.getLastRow() - 1, hasil = [];
+  if (n > 0) sh.getRange(2, 1, n, JUDUL_NOTES.length).getValues().forEach(function (r, i) {
+    const catatan = String(r[0]).trim();
+    if (!catatan) return;
+    const x = { no: i + 2, catatan: catatan, untuk: String(r[1]).trim(), mulai: kunciTgl_(r[2]), status: String(r[3]).trim().toLowerCase() === 'selesai' ? 'Selesai' : 'Belum', balasan: String(r[4]).trim(), pic: String(r[5]).trim(),
+      waktu: r[6] instanceof Date ? Utilities.formatDate(r[6], zona_(), 'yyyy-MM-dd HH:mm') : '' };
+    x.kunci = JSON.stringify([x.catatan, x.untuk, x.mulai]);
+    hasil.push(x);
+  });
+  return hasil;
+}
+/** Yang tanggal tampilnya belum tiba tidak dikirim. Yang sudah selesai cukup 100 terakhir. */
+function notes_() {
+  const kini = kunciTgl_(hariIni_()), semua = bacaNotes_();
+  const selesai = semua.filter(function (x) { return x.status === 'Selesai'; }).sort(function (a, b) { return a.waktu < b.waktu ? 1 : a.waktu > b.waktu ? -1 : b.no - a.no; });
+  const belum = semua.filter(function (x) { return x.status === 'Belum' && x.mulai <= kini; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : a.mulai > b.mulai ? -1 : b.no - a.no; });
+  return belum.concat(selesai.slice(0, 100));
+}
+/** Balasan hanya satu kali: catatan yang sudah selesai tidak bisa ditimpa. */
+function selesaiNote_(d, trx) {
+  return sekali_(trx, d, function () {
+    const pic = pic_(d.pic), balasan = teks_(d.balasan || '');
+    if (balasan.length > 500) throw new Error('Balasan paling panjang 500 huruf.');
+    const sama = bacaNotes_().filter(function (x) { return x.kunci === d.kunci; });
+    // Nomor baris bisa bergeser bila admin menyisipkan baris, jadi isinya yang menentukan.
+    const x = sama.filter(function (y) { return y.no === d.no; })[0] || (sama.length === 1 ? sama[0] : null);
+    if (!x) throw new Error('Catatan ini baru saja diubah admin. Tutup, lalu baca lagi yang terbaru.');
+    if (x.status === 'Selesai') throw new Error('Catatan ini sudah diselesaikan' + (x.pic ? ' oleh ' + x.pic : '') + '.');
+    tab_('notes').getRange(x.no, 4, 1, 4).setNumberFormats([['@', '@', '@', 'dd-mm-yyyy hh:mm']]).setValues([['Selesai', balasan, pic, jamToko_()]]);
+    return { log: ['NOTES', pic, x.catatan.slice(0, 200)], hasil: { catatan: x.catatan, balasan: balasan } };
   });
 }
 

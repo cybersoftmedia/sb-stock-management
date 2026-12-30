@@ -34,7 +34,7 @@
     if (sibuk) return false;
     const err = $(errSel), dlg = err.closest('dialog'); err.textContent = '';
     sibuk = true;
-    const kunci = dlg ? [...dlg.querySelectorAll('button,input')] : $$('button.primary'); kunci.forEach(b => { b.disabled = true; });
+    const kunci = dlg ? [...dlg.querySelectorAll('button,input,textarea')] : $$('button.primary'); kunci.forEach(b => { b.disabled = true; });
     sync('Menyimpan…', true);
     try { await fn(); sync('Tersimpan'); return true; }
     catch (e) { err.textContent = e.message; sync('Gagal menyimpan'); return false; }
@@ -47,7 +47,7 @@
     muat.jalan = true; sync('Memuat stok…', true);
     try {
       const baru = await Backend.muat();
-      muatTerakhir = Date.now(); renderVersi(); muatRiwayat(); muatMasuk(); muatKosong();
+      muatTerakhir = Date.now(); renderVersi(); muatRiwayat(); muatMasuk(); muatKosong(); muatNotes();
       if (!sibuk) sync('Diperbarui ' + new Date().toTimeString().slice(0, 5));
       if (baru) { for (const id of pilih.keys()) if (byId(id)?.status !== 'PUBLISH') pilih.delete(id); renderSemua(); segarkanDialog(); }
     } catch (e) { if (!sibuk) sync('Stok gagal dimuat'); if (manual) toast(e.message); }
@@ -422,7 +422,7 @@
   const centang = new Map(); // kunci baris → tanda cek yang diubah tetapi belum disimpan
   const kunciBaris = x => x.no + x.kunci;
   const dicek = x => centang.get(kunciBaris(x)) ?? (x.cek === 'Sudah');
-  const bisaCek = x => x.update === 'Belum';
+  const bisaCek = x => x.cek !== 'Sudah' && x.update === 'Belum'; // yang sudah dicek terkunci, hanya bisa dibatalkan di spreadsheet
   const kodeMasuk = x => x.kodeBaru && x.kodeBaru !== x.kode ? (x.kode ? x.kode + ' → ' : '') + x.kodeBaru : x.kode || '-';
   const hargaMasuk = x => x.hargaLama === '' && (x.harga === '' || x.baru || x.update === 'Sudah') ? (x.harga === '' ? 'Belum diisi' : teksHarga(x.harga)) : x.harga === '' || x.harga === x.hargaLama ? teksHarga(x.hargaLama) : teksHarga(x.hargaLama) + ' → ' + teksHarga(x.harga);
 
@@ -447,13 +447,13 @@
   function renderMasuk() {
     const list = tampilMasuk(), semua = masuk || [], bisa = list.filter(bisaCek), n = bisa.filter(dicek).length;
     const antre = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum').length, siap = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum' && !x.masalah).length, selesai = semua.filter(x => x.cek === 'Sudah' && x.update === 'Sudah').length;
-    $('#m-info').textContent = masukGagal && masuk ? 'Daftar gagal diperbarui: ' + masukGagal : !masuk ? '' : `${semua.length} barang, ${siap} siap digabungkan, ${selesai} sudah digabungkan. Hitung barangnya, lalu centang yang jumlahnya cocok.`;
+    $('#m-info').textContent = masukGagal && masuk ? 'Daftar gagal diperbarui: ' + masukGagal : !masuk ? '' : `${semua.length} barang, ${siap} siap digabungkan, ${selesai} sudah digabungkan. Hitung barangnya, lalu centang yang jumlahnya cocok. Yang abu-abu sudah dicek dan terkunci.`;
     const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !masuk ? masukGagal || 'Memuat Barang Masuk…' : semua.length ? 'Tidak ada barang yang cocok.' : 'Belum ada barang masuk. Isi daftarnya di tab Barang Masuk pada spreadsheet.';
     $('#m-tabel').innerHTML = `<thead><tr><th class="pilih"><input type="checkbox" id="m-semua" aria-label="Centang semua" ${bisa.length ? '' : 'disabled'}></th><th>Barang</th><th>Kode</th><th class="num">Harga</th><th class="num">Stok (lama + masuk)</th></tr></thead><tbody>`
       + (list.map(x => {
         const sudah = x.update === 'Sudah', lama = nilai(x.stokLama), ubah = centang.has(kunciBaris(x));
-        return `<tr data-no="${x.no}" class="${ubah ? 'dipilih' : ''}">
-          <td class="pilih"><input type="checkbox" ${dicek(x) ? 'checked' : ''} ${sudah ? 'disabled' : ''} aria-label="Jumlah ${esc(x.nama || x.sku)} sudah cocok"></td>
+        return `<tr data-no="${x.no}" class="${ubah ? 'dipilih' : bisaCek(x) ? '' : 'terkunci'}">
+          <td class="pilih"><input type="checkbox" ${dicek(x) ? 'checked' : ''} ${bisaCek(x) ? '' : 'disabled'} aria-label="Jumlah ${esc(x.nama || x.sku)} sudah cocok"></td>
           <td class="nama"><b>${esc(x.nama || '(tanpa nama)')}</b><small>${esc(x.sku || 'Tanpa SKU')}</small>${x.baru ? '<span class="tanda baru">Barang baru</span>' : ''}<span class="tanda${x.cek === 'Sudah' ? ' ya' : ''}">${x.cek === 'Sudah' ? 'Sudah dicek' : 'Belum dicek'}</span><span class="tanda${sudah ? ' ya' : ''}">${sudah ? 'Sudah update' : 'Belum update'}</span>${x.masalah ? `<p class="masalah">${esc(x.masalah)}</p>` : ''}</td>
           <td class="kode" data-label="Kode">${esc(kodeMasuk(x))}</td><td class="num harga" data-label="Harga">${esc(hargaMasuk(x))}</td><td class="num" data-label="Stok (lama + masuk)">${esc(nilai(x.stokLama))} + <b>${esc(x.masuk === '' ? '?' : x.masuk)}</b></td></tr>`;
       }).join('') || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
@@ -476,7 +476,7 @@
     aksiMasuk = { aksi, items };
     const belum = masuk.filter(x => x.cek === 'Belum').length, n = items.length;
     $('#masuk-judul').textContent = { cekMasuk: 'Simpan hasil cek?', gabungMasuk: 'Gabungkan ke Stock?', kosongkanMasuk: 'Kosongkan Barang Masuk?' }[aksi];
-    $('#masuk-teks').textContent = { cekMasuk: 'Pastikan jumlah barang yang datang sama dengan angka di bawah.',
+    $('#masuk-teks').textContent = { cekMasuk: 'Pastikan jumlah barang yang datang sama dengan angka di bawah. Setelah disimpan, tanda cek tidak bisa dibatalkan dari sini.',
       gabungMasuk: `${n} barang yang sudah dicek akan mengubah stok dan harga di tab Stock.` + (belum ? ` ${belum} barang yang belum dicek tidak ikut.` : ''),
       kosongkanMasuk: `${n} barang yang sudah dicek dan sudah digabungkan akan dihapus dari daftar ini. Yang lain tetap ada, dan tab Stock tidak berubah.` }[aksi]
       + (sisa ? ` ${sisa} lainnya dilanjutkan setelah ini, karena paling banyak ${MAKS_MASUK} sekali proses.` : '');
@@ -550,9 +550,61 @@
     const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !daftarKosong ? kosongGagal || 'Memuat Barang Kosong…' : !semua.length ? 'Belum ada barang kosong.' : !saring && filterKosong === 'Belum' ? 'Semua barang sudah diambil.' : 'Tidak ada barang yang cocok.';
     $('#kg-tabel').innerHTML = '<thead><tr><th>Tanggal</th><th>Barang</th><th>Toko</th><th>PIC</th><th>Status</th></tr></thead><tbody>'
       + (list.slice(0, batasKosong).map((x, i) => `${grup && (!i || list[i - 1][grup] !== x[grup]) ? `<tr class="grup"><td colspan="5">${esc(judulGrup(x))} <span>${jumlah.get(x[grup]).toLocaleString('id-ID')} barang</span></td></tr>` : ''}<tr><td class="kg-tgl">${esc(x.tgl)}</td><td class="nama"><b>${esc(x.nama)}</b><small>${esc(x.sku || 'Tanpa SKU')}</small></td>
-          <td data-label="Toko">${esc(x.toko || '-')}</td><td data-label="PIC">${esc(x.pic || '-')}</td><td class="kg-status"><span class="tanda${x.ambil === 'Sudah' ? ' ya' : ' belum'}">${x.ambil === 'Sudah' ? 'Sudah ambil' : 'Belum ambil'}</span></td></tr>`).join('')
+          <td data-label="Toko">${esc(x.toko || '-')}</td><td data-label="PIC">${esc(x.pic || '-')}</td><td class="kg-status"><span class="tanda${x.ambil === 'Sudah' ? ' ya' : ' belum'}">${x.ambil === 'Sudah' ? 'Sudah ambil' : 'Belum order'}</span></td></tr>`).join('')
         || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
     $('#kg-lagi').hidden = list.length <= batasKosong; $('#kg-lagi').textContent = 'Memuat barang berikutnya…';
+  }
+
+  /* ---------- Notes ---------- */
+  // Catatan ditulis admin di spreadsheet. Selalu diambil, di halaman mana pun, karena angkanya tampil di lonceng.
+  let notes = null, notesGagal = '', filterNotes = 'Belum', noteAktif = null;
+  const belumSelesai = () => (notes || []).filter(x => x.status === 'Belum');
+  async function muatNotes() {
+    if (!Backend.terhubung() || sibuk || muatNotes.jalan) return;
+    muatNotes.jalan = true;
+    try {
+      const kiriman = muatNotes.kiriman, isi = await Backend.notes();
+      if (kiriman === muatNotes.kiriman && !sibuk) {
+        const lama = notes && new Set(belumSelesai().map(x => x.kunci));
+        notes = isi; notesGagal = '';
+        const baru = lama ? belumSelesai().filter(x => !lama.has(x.kunci)) : [];
+        if (baru.length) toast(baru.length === 1 ? 'Catatan baru: ' + (baru[0].catatan.length > 80 ? baru[0].catatan.slice(0, 80) + '…' : baru[0].catatan) : baru.length + ' catatan baru di Notes.');
+      }
+    } catch (e) { notesGagal = e.message; }
+    finally { muatNotes.jalan = false; }
+    renderNotes();
+  }
+  muatNotes.kiriman = 0; // bertambah setiap menyimpan, supaya daftar yang diambil sebelumnya tidak dipakai
+  const tglPanjang = iso => iso ? new Date(iso + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  function renderNotes() {
+    const n = belumSelesai().length;
+    $('#n-notes').hidden = !n; $('#n-notes').textContent = n > 99 ? '99+' : n;
+    $('#lonceng').classList.toggle('ada', n > 0);
+    $('#lonceng').setAttribute('aria-label', n ? `Notes, ${n} belum selesai` : 'Notes'); $('#lonceng').title = n ? n + ' catatan belum selesai' : 'Tidak ada catatan baru';
+    $$('#nt-filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === filterNotes));
+    const list = (notes || []).filter(x => x.status === filterNotes);
+    $('#nt-info').textContent = notesGagal && notes ? 'Daftar gagal diperbarui: ' + notesGagal : notes && filterNotes === 'Selesai' && list.length >= 100 ? 'Menampilkan 100 catatan terakhir. Yang lebih lama ada di tab Notes pada spreadsheet.' : '';
+    const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !notes ? notesGagal || 'Memuat Notes…' : filterNotes === 'Belum' ? 'Tidak ada catatan yang perlu dikerjakan.' : 'Belum ada catatan yang selesai.';
+    $('#nt-list').innerHTML = list.map(x => {
+      const selesai = x.status === 'Selesai', waktu = x.waktu ? tglPanjang(x.waktu.slice(0, 10)) + ' ' + x.waktu.slice(11) : '';
+      return `<article class="kartu note${selesai ? ' selesai' : ''}"><p class="hint">${esc([tglPanjang(x.mulai), x.untuk && 'Untuk ' + x.untuk].filter(Boolean).join(' · '))}</p><p class="note-teks">${esc(x.catatan)}</p>`
+        + (selesai ? `<div class="note-balas"><p class="note-teks">${x.balasan ? esc(x.balasan) : 'Selesai tanpa balasan.'}</p><p class="hint">${esc([x.pic, waktu].filter(Boolean).join(' · '))}</p></div>`
+          : `<button class="primary" data-note="${x.no}">Balas dan selesaikan</button>`) + '</article>';
+    }).join('') || `<p class="kartu pesan">${esc(pesan)}</p>`;
+  }
+  function bukaNote(no) {
+    noteAktif = notes.find(x => x.no === no && x.status === 'Belum'); if (!noteAktif) return;
+    $('#note-teks').textContent = noteAktif.catatan; $('#note-balasan').value = '';
+    bukaDialog('#dlg-note'); $('#note-balasan').focus();
+  }
+  async function simpanNote(e) {
+    e.preventDefault();
+    const x = noteAktif, pic = ambilPic('pn');
+    if (!pic) { $('#err-note').textContent = 'Pilih PIC terlebih dahulu.'; return; }
+    muatNotes.kiriman++;
+    if (!await simpan('#err-note', () => Backend.selesaiNote({ pic, no: x.no, kunci: x.kunci, balasan: $('#note-balasan').value.trim() }))) return;
+    $('#dlg-note').close(); notes = notes.filter(y => y !== x);
+    toast('Catatan selesai.'); renderNotes(); renderRiwayat(); muatNotes();
   }
 
   /* ---------- Riwayat ---------- */
@@ -704,11 +756,17 @@
     if (view === 'stock') $('#cari').focus();
     if (view === 'masuk') muatMasuk();
     if (view === 'kosong') { batasKosong = 100; renderKosong(); muatKosong(); }
+    if (view === 'notes') { renderNotes(); muatNotes(); }
     if (view === 'riwayat') { renderRiwayat(); muatRiwayat(); }
   }
 
   function pasangEvent() {
     $('#nav').onclick = e => { const b = e.target.closest('button'); if (b) buka(b.dataset.view); };
+    $('#lonceng').onclick = () => { filterNotes = 'Belum'; buka('notes'); };
+    $('#nt-filter').onclick = e => { const b = e.target.closest('button'); if (b) { filterNotes = b.dataset.s; renderNotes(); } };
+    $('#nt-list').onclick = e => { const no = e.target.dataset.note; if (no) bukaNote(Number(no)); };
+    $('#form-note').onsubmit = simpanNote;
+    $('#dlg-note').addEventListener('close', () => { if (!sibuk && $('#err-note').textContent) muatNotes(); }); // ditolak karena catatannya berubah
     $('#btn-muat').onclick = () => Backend.terhubung() ? muat(true) : buka('setelan');
 
     $('#cari').oninput = () => { batas = 50; renderTabel(); };

@@ -1,16 +1,63 @@
 {
-  "versi": "1.5.2",
-  "script": 12,
+  "versi": "1.6.4",
+  "script": 13,
   "berkas": {
-    "index.html": "fc3bafa8ab1b2adeb378e99da8c086474d0d7ec2a694b75213f6bd7595c671fc",
-    "css/style.css": "50f10d081be23face2b7ea5a76568ba5fd75006d8790ca87298a0fcba2e57c64",
-    "js/app.js": "793cdc212dc6920b5fd9ba3aac55ba66e8a989f5a2768aabc6943c8be143583c",
-    "js/apps-script.js": "ec786e320863b0edae4105e84c41a09f21b130d63d1bf1267c83e3d915fc859c",
-    "js/backend.js": "2acc8d5f0c48c1dce76b39cad20485260791b7dd08bcb4d7d9246e480dfa81e8",
+    "index.html": "1d156044f43804072764375b16dd3d0324c0d09d19ab947e706ac9c0e8c940a5",
+    "css/style.css": "435dad43ccee222eab2f6fa520189808fe3c7b5dfee7646ed9b835e22c855bd9",
+    "js/app.js": "a3f2c2ce54204d54f97fee40e9f0afe6b59a8010be94604a201a929f188f09b4",
+    "js/apps-script.js": "44f308ad9dcd06c0839ca241a87980178f486be2c02a84d7e9cc891a00a00d3f",
+    "js/backend.js": "694be2ef3a81b75fb1ebae643511f1fb5c2e7f78f097ffcc685908acc320c6ba",
     "js/pembaruan.js": "36a2be6331babe1290b2a0fcd2164d1f79336c1d8e4a088f4dbf0778f5129e45",
-    "js/versi.js": "4a0a862266da317875aa9b78523a519062a9112f1e757ad8519580d9d192142d"
+    "js/versi.js": "7076e46a794d8153fc5338768a1d4c980f55864b66daa1f7ce6893359a9d284c"
   },
   "riwayat": [
+    {
+      "versi": "1.6.4",
+      "tanggal": "2026-12-30",
+      "catatan": [
+        "Menu Notes dan lonceng untuk tugas dari admin, dengan satu balasan",
+        "Script spreadsheet perlu diperbarui ke versi 13"
+      ]
+    },
+    {
+      "versi": "1.6.3",
+      "tanggal": "2026-12-30",
+      "catatan": [
+        "Menu Notes dan lonceng untuk tugas dari admin, dengan satu balasan",
+        "Script spreadsheet perlu diperbarui ke versi 13"
+      ]
+    },
+    {
+      "versi": "1.6.2",
+      "tanggal": "2026-12-30",
+      "catatan": [
+        "Menu Notes dan lonceng untuk tugas dari admin, dengan satu balasan",
+        "Script spreadsheet perlu diperbarui ke versi 13"
+      ]
+    },
+    {
+      "versi": "1.6.1",
+      "tanggal": "2026-12-30",
+      "catatan": [
+        "Menu Notes dan lonceng untuk tugas dari admin, dengan satu balasan",
+        "Script spreadsheet perlu diperbarui ke versi 13"
+      ]
+    },
+    {
+      "versi": "1.6.0",
+      "tanggal": "2026-12-30",
+      "catatan": [
+        "Menu Notes dan lonceng untuk tugas dari admin, dengan satu balasan",
+        "Script spreadsheet perlu diperbarui ke versi 13"
+      ]
+    },
+    {
+      "versi": "1.5.3",
+      "tanggal": "2026-12-30",
+      "catatan": [
+        "Barang Masuk yang sudah dicek terkunci, label Belum order di Barang Kosong"
+      ]
+    },
     {
       "versi": "1.5.2",
       "tanggal": "2026-12-30",

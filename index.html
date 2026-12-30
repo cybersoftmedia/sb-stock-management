@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.5.2">
+<link rel="stylesheet" href="css/style.css?v=1.6.4">
 </head>
 <body>
 <div class="atas">
@@ -16,10 +16,11 @@
     <button data-view="custom">Stok Custom</button>
     <button data-view="masuk">Barang Masuk</button>
     <button data-view="kosong">Barang Kosong</button>
+    <button data-view="notes">Notes</button>
     <button data-view="riwayat">Riwayat</button>
     <button data-view="setelan">Pengaturan</button>
   </nav>
-  <div class="head-info"><span id="sync" role="status"></span><button id="btn-muat" class="polos">Muat ulang</button></div>
+  <div class="head-info"><span id="sync" role="status"></span><button id="btn-muat" class="polos">Muat ulang</button><button id="lonceng" class="polos" aria-label="Notes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><span id="n-notes" hidden></span></button></div>
 </header>
 </div>
 <div id="fatal" class="fatal" hidden></div>
@@ -61,7 +62,7 @@
   <section id="view-kosong" hidden>
     <div class="toolbar">
       <input id="kg-cari" class="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, toko, atau PIC" aria-label="Cari barang kosong">
-      <div id="kg-filter" class="seg" role="group" aria-label="Status ambil"><button data-a="Belum">Belum ambil</button><button data-a="Sudah">Sudah ambil</button><button data-a="">Semua</button></div>
+      <div id="kg-filter" class="seg" role="group" aria-label="Status ambil"><button data-a="Belum">Belum order</button><button data-a="Sudah">Sudah ambil</button><button data-a="">Semua</button></div>
       <button id="kg-reset">Reset</button>
     </div>
     <div class="toolbar">
@@ -77,11 +78,19 @@
     <p id="kg-lagi" class="hint"></p>
   </section>
 
+  <section id="view-notes" hidden>
+    <div class="toolbar">
+      <div id="nt-filter" class="seg" role="group" aria-label="Status catatan"><button data-s="Belum">Belum selesai</button><button data-s="Selesai">Selesai</button></div>
+    </div>
+    <p id="nt-info" class="hint"></p>
+    <div id="nt-list"></div>
+  </section>
+
   <section id="view-riwayat" hidden>
     <div class="toolbar">
       <label>Dari <input id="r-dari" type="date"></label>
       <label>Sampai <input id="r-sampai" type="date"></label>
-      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option><option>PINDAH KE STOCK</option><option>CEK BARANG MASUK</option><option>GABUNG KE STOCK</option><option>KOSONGKAN BARANG MASUK</option></select></label>
+      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option><option>PINDAH KE STOCK</option><option>CEK BARANG MASUK</option><option>GABUNG KE STOCK</option><option>KOSONGKAN BARANG MASUK</option><option>NOTES</option></select></label>
       <label>PIC <select id="r-pic"></select></label>
       <button id="r-kini">Hari ini</button>
       <button id="r-semua">Semua tanggal</button>
@@ -215,6 +224,17 @@
     <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="masuk-ok"></button></div>
   </form>
 </dialog>
+<dialog id="dlg-note" aria-labelledby="note-judul">
+  <form id="form-note" novalidate>
+    <h2 id="note-judul">Selesaikan catatan?</h2>
+    <p id="note-teks" class="note-teks"></p>
+    <label class="isian">Balasan (boleh kosong)<textarea id="note-balasan" rows="3" maxlength="500"></textarea></label>
+    <p class="hint">Balasan hanya bisa dikirim satu kali.</p>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pn" class="pic-list"></div></fieldset>
+    <p id="err-note" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit">Selesai</button></div>
+  </form>
+</dialog>
 <dialog id="dlg-update" aria-labelledby="update-judul">
   <form id="form-update" novalidate>
     <h2 id="update-judul"></h2>
@@ -274,10 +294,10 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.5.2"></script>
-<script src="js/versi.js?v=1.5.2"></script>
-<script src="js/pembaruan.js?v=1.5.2"></script>
-<script src="js/backend.js?v=1.5.2"></script>
-<script src="js/app.js?v=1.5.2"></script>
+<script src="js/apps-script.js?v=1.6.4"></script>
+<script src="js/versi.js?v=1.6.4"></script>
+<script src="js/pembaruan.js?v=1.6.4"></script>
+<script src="js/backend.js?v=1.6.4"></script>
+<script src="js/app.js?v=1.6.4"></script>
 </body>
 </html>

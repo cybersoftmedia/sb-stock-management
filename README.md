@@ -19,6 +19,10 @@ Aplikasi stok berbasis HTML dengan Google Spreadsheet sebagai database. Tidak pe
 
 Menu **Barang Kosong** hanya menampilkan isi tab dengan nama yang sama. Status diambil atau belum diubah di kolom **SUDAH AMBIL** pada spreadsheet.
 
+## Notes
+
+Admin menulis tugas di kolom **CATATAN** pada tab **Notes**. Tanggal tampil terisi hari ini dan bisa diganti ke tanggal nanti. Lonceng di kanan atas menampilkan jumlah catatan yang belum selesai. Karyawan membalas satu kali lewat menu **Notes**, dan balasannya masuk ke baris yang sama.
+
 ## Memperbarui
 
 Khusus admin: buka **Pengaturan** dengan password. Pembaruan diperiksa otomatis, dan bila ada versi baru muncul tombol **Perbarui ke …**. Pertama kali, browser meminta memilih folder aplikasi. Berikutnya cukup menekan tombol dan mengizinkan.
