@@ -4,13 +4,14 @@ window.APPS_SCRIPT = String.raw`/** SB Stock - penghubung aplikasi dengan spread
 const TAB = { stock: 'Stock', custom: 'Stok Custom', keluar: 'Barang Keluar', kosong: 'Barang Kosong', turnover: 'Turnover', baru: 'Barang Baru', masuk: 'Barang Masuk', notes: 'Notes', log: 'TEMP_LOGS' };
 const STATUS = ['PUBLISH', 'PENDING REVIEW', 'DIHAPUS'];
 const KOLOM = { tgl: 1, toko: 2, sku: 3, nama: 4, kode: 5, harga: 6, rumah: 7, stok: 8, min: 9, status: 10, id: 11, luna: 12, label: 13 };
-const VERSI = 14; // samakan dengan VERSI_SCRIPT di js/backend.js
+const VERSI = 16; // samakan dengan VERSI_SCRIPT di js/backend.js
 const LEBAR = 13; // jumlah kolom tab Stock dan Stok Custom yang dipakai aplikasi
 const JUDUL_TAMBAHAN = ['STOK MINIMAL', 'STATUS', 'ID', 'IS LUNA', 'IS LABELED'], SUDAH_BELUM = ['Sudah', 'Belum'];
 const JUDUL_MASUK = ['SKU', 'NAMA BARANG', 'KODE LAMA', 'HARGA LAMA', 'STOK LAMA', 'KODE BARU', 'HARGA BARU', 'STOK MASUK', 'SUDAH CEK', 'SUDAH UPDATE'];
 const MASUK = { kodeBaru: 6, cek: 9, update: 10 }; // nomor kolom di tab Barang Masuk
 const JUDUL_NOTES = ['CATATAN', 'UNTUK', 'MULAI TAMPIL', 'STATUS', 'BALASAN', 'PIC', 'WAKTU SELESAI'];
-const KOLOM_AMBIL = 10; // SUDAH AMBIL di tab Barang Kosong
+const KOSONG = { stok: 8, saran: 9, pic: 10, beli: 11 }; // nomor kolom di tab Barang Kosong
+const JUDUL_KOSONG = 'SARAN ORDER', JUDUL_BELI = 'SUDAH BELI', KUNING = '#ffff00';
 const MAKS_MASUK = 150; // baris Barang Masuk per kiriman, samakan dengan js/app.js
 const ZONA_TOKO = 'Asia/Jakarta'; // WITA: Asia/Makassar, WIT: Asia/Jayapura
 const BATAS_KOREKSI = 7; // hari
@@ -52,7 +53,7 @@ function siapkan() {
     awalSudah_();
     ['stock', 'custom'].forEach(function (k) {
       const sh = tab_(k), n = sh.getMaxRows() - 1;
-      sh.getRange(1, KOLOM.min).setNote('Isi sendiri: jumlah paling sedikit yang harus ada di toko. Dipakai untuk saran order di menu Barang Kosong. Boleh dikosongkan.');
+      sh.getRange(1, KOLOM.min).setNote('Isi sendiri: jumlah paling sedikit yang harus ada, stok rumah dan toko digabung. Dipakai untuk saran order di menu Barang Kosong. Boleh dikosongkan.');
       // Pilihan STATUS bisa ikut tersalin saat kolomnya disisipkan, jadi diganti dengan aturan angka.
       sh.getRange(2, KOLOM.min, n, 1).setNumberFormat('0').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).build());
       sh.getRange(2, KOLOM.status, n, 1).setDataValidation(pilihan_(STATUS));
@@ -76,7 +77,7 @@ function sisipKolom_(sh, mulai, judul) {
   // Format disalin dari kolom STOK TOKO, jadi garis dan baris biru ikut menyambung.
   sh.getRange(1, 8, baris, 1).copyTo(sh.getRange(1, mulai, baris, n), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
   sh.getRange(1, mulai, 1, n).setValues([judul]);
-  judul.forEach(function (j, i) { sh.setColumnWidth(mulai + i, j === 'STATUS' || j === 'STOK MINIMAL' ? 130 : j === 'PIC' || j === 'IS LABELED' || j === 'SUDAH AMBIL' ? 110 : 80); });
+  judul.forEach(function (j, i) { sh.setColumnWidth(mulai + i, j === 'STATUS' || j === 'STOK MINIMAL' ? 130 : j === 'PIC' || j === 'IS LABELED' || j === JUDUL_KOSONG || j === JUDUL_BELI ? 110 : 80); });
 }
 
 /** Tab untuk barang yang dijual sebelum terdaftar. Susunan kolomnya sama persis dengan Stock. */
@@ -169,19 +170,89 @@ function editNotes_(r) {
   });
 }
 
-/** Menambah satu kolom setelah nama PIC. Kolom lain tidak diubah, hanya bergeser.
-    Pemasangan pertama: baris berlatar kuning dianggap sudah diambil. Hanya satu kali; setelah itu yang berlaku isi kolomnya. */
+/** Menambah SARAN ORDER di kanan STOK TOKO dan SUDAH BELI di kanan nama PIC. Kolom lain hanya bergeser.
+    Pemasangan pertama: baris berlatar kuning dianggap sudah dibeli. Hanya satu kali; setelah itu yang berlaku isi kolomnya. */
 function siapkanKosong_() {
   const sh = tab_('kosong'), p = PropertiesService.getScriptProperties(), awal = !p.getProperty('AWAL_AMBIL');
-  sisipKolom_(sh, KOLOM_AMBIL, ['SUDAH AMBIL']);
-  const baris = sh.getMaxRows() - 1, sel = sh.getRange(2, KOLOM_AMBIL, baris, 1), nama = sh.getRange(2, 4, baris, 1).getValues();
-  const warna = awal ? sh.getRange(2, 1, baris, 4).getBackgrounds() : [];
-  sel.setNumberFormat('@').setValues(sel.getValues().map(function (r, i) {
+  if (sh.getRange(1, KOSONG.saran).getDisplayValue() !== JUDUL_KOSONG) {
+    const lama = sh.getRange(1, KOSONG.beli - 1);
+    if (lama.getDisplayValue() === 'SUDAH AMBIL') lama.setValue(JUDUL_BELI); // nama kolom sebelum versi 15
+    sisipKolom_(sh, KOSONG.beli - 1, [JUDUL_BELI]);
+    sisipKolom_(sh, KOSONG.saran, [JUDUL_KOSONG]);
+  }
+  const baris = sh.getMaxRows() - 1, sel = sh.getRange(2, KOSONG.beli, baris, 1), nama = sh.getRange(2, 4, baris, 1).getValues();
+  const warna = sh.getRange(2, 1, baris, 4).getBackgrounds();
+  const isi = sel.getValues().map(function (r, i) {
     if (nama[i][0] === '') return [r[0]];
     return [awal && warna[i].some(kuning_) ? 'Sudah' : rapiYa_(r[0])];
-  }));
+  });
+  sel.setNumberFormat('@').setValues(isi);
   sel.setDataValidation(pilihan_(SUDAH_BELUM));
+  sh.getRange(1, KOSONG.saran).setNote('Terisi sendiri: stok minimal dikurangi stok total (rumah + toko) di tab Stock. 0 berarti stoknya cukup. Kosong bila stok minimal belum diisi.');
   p.setProperty('AWAL_AMBIL', '1');
+  // Baris yang sudah dibeli tetapi belum kuning ikut dikuningkan. Warna yang sudah ada tidak dihapus di sini.
+  warnaiBeli_(sh, 2, isi.map(function (r, i) { return nama[i][0] !== '' && r[0] === 'Sudah' && !warna[i].some(kuning_) ? true : null; }));
+  segarkanSaran_();
+}
+/** Sudah dibeli (true): satu baris penuh kuning. Belum (false): hanya warna kuningnya yang dihapus, warna lain dibiarkan.
+    sudah berisi satu nilai per baris mulai dari atas; null berarti baris itu tidak disentuh. */
+function warnaiBeli_(sh, atas, sudah) {
+  if (!sudah.some(function (x) { return x !== null; })) return;
+  const r = sh.getRange(atas, 1, sudah.length, sh.getMaxColumns());
+  r.setBackgrounds(r.getBackgrounds().map(function (w, i) {
+    return sudah[i] === null ? w : w.map(function (x) { return sudah[i] ? KUNING : kuning_(x) ? null : x; });
+  }));
+}
+
+/** Mengisi SARAN ORDER untuk semua baris yang belum dibeli: stok minimal dikurangi stok total (rumah + toko).
+    Barang yang sama bisa tercatat di beberapa tanggal, jadi angkanya hanya di catatan terbaru supaya tidak terbeli dua kali.
+    Baris yang sudah dibeli dibiarkan, supaya angka saat dibeli tetap terlihat. */
+function segarkanSaran_() {
+  const sh = tab_('kosong'), n = sh.getLastRow() - 1;
+  if (n < 1 || sh.getRange(1, KOSONG.saran).getDisplayValue() !== JUDUL_KOSONG) return;
+  const peta = {}, pasang = function (k, r) { peta[k] = peta[k] === undefined || peta[k] === r ? r : null; }; // null: dipakai lebih dari satu barang
+  isiTab_('stock').concat(isiTab_('custom')).forEach(function (r) {
+    if (r[3] === '' || rapiStatus_(r[9]) === 'DIHAPUS') return;
+    const sku = rapiSku_(r[2]), nama = rapiNama_(r[3]);
+    pasang('dua|' + sku + '|' + nama, r); pasang('nama|' + nama, r);
+    if (sku) pasang('sku|' + sku, r);
+  });
+  const v = sh.getRange(2, 1, n, KOSONG.beli).getValues(), sudah = {}, hasil = [];
+  let beda = false;
+  for (let i = n - 1; i >= 0; i--) {
+    const x = v[i], lama = x[KOSONG.saran - 1], sku = rapiSku_(x[2]), nama = rapiNama_(x[3]);
+    let isi = lama;
+    if (x[3] !== '' && rapiYa_(x[KOSONG.beli - 1]) !== 'Sudah') {
+      const r = peta['dua|' + sku + '|' + nama] || (sku && peta['sku|' + sku]) || peta['nama|' + nama];
+      if (!r || typeof r[8] !== 'number') isi = '';
+      else if (sudah[r[10]]) isi = 'Lihat ' + sudah[r[10]];
+      else { isi = Math.max(0, r[8] - (Number(r[6]) || 0) - (Number(r[7]) || 0)); sudah[r[10]] = x[0] instanceof Date ? tglTeks_(x[0]) : String(x[0]) || 'baris ' + (i + 2); }
+    }
+    if (isi !== lama) beda = true;
+    hasil[i] = [isi];
+  }
+  if (beda) sh.getRange(2, KOSONG.saran, n, 1).setNumberFormat('0').setValues(hasil);
+}
+/** Dipanggil saat aplikasi mengambil stok, jadi penjualan tidak perlu menunggu. Hanya bekerja bila stoknya berubah. */
+function saranBilaBerubah_(sidik) {
+  sidik = VERSI + ' ' + sidik; // rumusnya bisa berubah di versi baru
+  const p = PropertiesService.getScriptProperties();
+  if (p.getProperty('SIDIK_SARAN') === sidik) return;
+  const l = LockService.getScriptLock();
+  if (!l.tryLock(500)) return; // ada yang sedang menyimpan, dicoba lagi pada pengambilan berikutnya
+  try { segarkanSaran_(); SpreadsheetApp.flush(); p.setProperty('SIDIK_SARAN', sidik); }
+  catch (e) { Logger.log(e); } // saran tidak boleh menggagalkan data stok
+  finally { l.releaseLock(); }
+}
+/** Mengubah SUDAH BELI mengatur warna barisnya. Perubahan pada barang atau tanggal menghitung ulang sarannya. */
+function editKosong_(r) {
+  const sh = r.getSheet(), dari = r.getColumn(), sampai = dari + r.getNumColumns() - 1;
+  const atas = Math.max(2, r.getRow()), n = Math.min(r.getRow() + r.getNumRows() - 1, sh.getLastRow()) - atas + 1;
+  if (n < 1 || dari > KOSONG.beli || sh.getRange(1, KOSONG.beli).getDisplayValue() !== JUDUL_BELI) return;
+  if (sampai >= KOSONG.beli) warnaiBeli_(sh, atas, sh.getRange(atas, 1, n, KOSONG.beli).getValues().map(function (x) {
+    return x[3] === '' ? null : rapiYa_(x[KOSONG.beli - 1]) === 'Sudah';
+  }));
+  segarkanSaran_();
 }
 /** Kuning terang, termasuk yang sedikit berbeda. Oranye, krem, dan putih tidak termasuk. */
 function kuning_(w) {
@@ -215,7 +286,11 @@ function onEdit(e) {
   const nama = e.range.getSheet().getName();
   if (nama === TAB.masuk) editMasuk_(e.range);
   else if (nama === TAB.notes) editNotes_(e.range);
-  else if (nama === TAB.stock || nama === TAB.custom) editStok_(e);
+  else if (nama === TAB.kosong) editKosong_(e.range);
+  else if (nama === TAB.stock || nama === TAB.custom) {
+    editStok_(e);
+    if (susunanStok_() && e.range.getColumn() <= KOLOM.status && e.range.getColumn() + e.range.getNumColumns() - 1 >= KOLOM.sku) segarkanSaran_();
+  }
 }
 
 /** Label harga perlu dicetak lagi bila stok ditambah atau isi labelnya (SKU, nama, kode, harga) berubah langsung di spreadsheet.
@@ -268,7 +343,7 @@ function doPost(e) {
   try {
     const m = JSON.parse(e.postData.contents);
     if (m.kode !== kodeAkses_()) throw new Error('Kode akses salah. Periksa Pengaturan.');
-    const aksi = { tes: tes_, stok: stok_, cek: cek_, jual: jual_, kosong: kosong_, tambah: tambah_, ubah: ubah_, status: status_, koreksi: koreksi_, pindah: pindah_, masuk: masuk_, daftarKosong: daftarKosong_, cekMasuk: cekMasuk_, gabungMasuk: gabungMasuk_, kosongkanMasuk: kosongkanMasuk_, riwayat: riwayat_, notes: notes_, selesaiNote: selesaiNote_ };
+    const aksi = { tes: tes_, stok: stok_, cek: cek_, jual: jual_, kosong: kosong_, tambah: tambah_, ubah: ubah_, status: status_, koreksi: koreksi_, pindah: pindah_, masuk: masuk_, daftarKosong: daftarKosong_, cekMasuk: cekMasuk_, gabungMasuk: gabungMasuk_, kosongkanMasuk: kosongkanMasuk_, riwayat: riwayat_, notes: notes_, selesaiNote: selesaiNote_, rumahKeToko: rumahKeToko_ };
     if (!Object.prototype.hasOwnProperty.call(aksi, m.aksi)) throw new Error('Aksi tidak dikenal.');
     hasil = { ok: true, versi: VERSI, data: aksi[m.aksi](m.data || {}, m.trx) };
   } catch (err) {
@@ -279,13 +354,13 @@ function doPost(e) {
 
 /** Kolom Stock dan Stok Custom harus sesuai sebelum dibaca maupun ditulis, supaya isinya tidak masuk ke kolom yang salah. */
 function susunanStok_() {
-  return ['stock', 'custom'].every(function (k) { return tab_(k).getRange(1, KOLOM.min, 1, JUDUL_TAMBAHAN.length).getDisplayValues()[0].join('|') === JUDUL_TAMBAHAN.join('|'); });
+  return tab_('kosong').getRange(1, KOSONG.saran, 1, 3).getDisplayValues()[0].filter(function (_, i) { return i !== 1; }).join('|') === JUDUL_KOSONG + '|' + JUDUL_BELI && ['stock', 'custom'].every(function (k) { return tab_(k).getRange(1, KOLOM.min, 1, JUDUL_TAMBAHAN.length).getDisplayValues()[0].join('|') === JUDUL_TAMBAHAN.join('|'); });
 }
 function tes_() {
   const ss0 = SpreadsheetApp.getActiveSpreadsheet(), masuk = ss0.getSheetByName(TAB.masuk);
   const judul = function (k, mulai, n) { return tab_(k).getRange(1, mulai, 1, n).getDisplayValues()[0].join('|'); };
   const siap = ss0.getSheetByName(TAB.custom) && masuk && judulMasuk_(masuk) === JUDUL_MASUK.join('|') && susunanStok_()
-    && judul('keluar', 9, 3) === 'QTY|PIC|ID' && judul('kosong', KOLOM_AMBIL, 1) === 'SUDAH AMBIL' && judul('turnover', 5, 1) === 'ID TRANSAKSI';
+    && judul('keluar', 9, 3) === 'QTY|PIC|ID' && judul('turnover', 5, 1) === 'ID TRANSAKSI';
   if (!siap) throw new Error('Spreadsheet belum disiapkan. Jalankan fungsi siapkan di Apps Script.');
   return { nama: ss0.getName(), url: ss0.getUrl() };
 }
@@ -297,6 +372,7 @@ function stok_(d) {
   if (s.perluId) { kunci_(lengkapiStok_); s = bacaStok_(); }
   const isi = JSON.stringify(s.baris);
   const sidik = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, isi, Utilities.Charset.UTF_8));
+  saranBilaBerubah_(sidik);
   return sidik === d.sidik ? { sama: true } : { sidik: sidik, baris: s.baris };
 }
 
@@ -571,16 +647,17 @@ function cariKeluar_(sh, id, t) {
 function kosong_(d, trx) {
   return sekali_(trx, d, function () {
     const pic = pic_(d.pic), hari = hariIni_(), sh = tab_('kosong');
-    const blok = blokHariIni_(sh, 9, 3), baru = [], nama = [], gabung = [];
+    const blok = blokHariIni_(sh, KOSONG.beli, 3), baru = [], nama = [], gabung = [];
     cariBaris_(d.ids).forEach(function (b) {
       const lama = blok.baris.filter(function (x) { return String(x.v[2]) === String(b.v[2]) && String(x.v[3]) === String(b.v[3]); })[0];
-      if (lama) gabung.push({ no: lama.no, isi: [b.v[7], gabungPic_(lama.v[8], pic), 'Belum'] }); // diminta lagi, jadi harus diambil lagi
-      else baru.push([hari].concat(b.v.slice(1, 8), [pic, 'Belum']));
+      if (lama) gabung.push({ no: lama.no, isi: [b.v[7], '', gabungPic_(lama.v[KOSONG.pic - 1], pic), 'Belum'] }); // diminta lagi, jadi harus dibeli lagi
+      else baru.push([hari].concat(b.v.slice(1, 8), ['', pic, 'Belum']));
       nama.push(b.v[3] + ' (sisa ' + b.v[7] + ')');
     });
-    gabung.forEach(function (g) { sh.getRange(g.no, 8, 1, 3).setValues([g.isi]); });
+    gabung.forEach(function (g) { sh.getRange(g.no, KOSONG.stok, 1, 4).setValues([g.isi]); warnaiBeli_(sh, g.no, [false]); });
     blok.perluPemisah = false; // tab ini memang tidak memakai baris biru
-    tambahBaris_(sh, blok, baru, function (r) { return formatBarang_(r).concat(['@', '@']); });
+    tambahBaris_(sh, blok, baru, function (r) { return formatBarang_(r).concat(['0', '@', '@']); });
+    segarkanSaran_();
     return { log: ['BARANG KOSONG', pic, nama.join(', ')], hasil: true };
   });
 }
@@ -590,8 +667,8 @@ function daftarKosong_(d) {
   tes_();
   const sh = tab_('kosong'), n = sh.getLastRow() - 1, baris = [];
   if (n > 0) {
-    const r = sh.getRange(2, 1, n, KOLOM_AMBIL).getValues(), tgl = sh.getRange(2, 1, n, 1).getDisplayValues();
-    r.forEach(function (v, i) { if (v[3] !== '') baris.push([tgl[i][0], String(v[1]), String(v[2]), String(v[3]), String(v[8]), rapiYa_(v[KOLOM_AMBIL - 1])]); });
+    const r = sh.getRange(2, 1, n, KOSONG.beli).getValues(), tgl = sh.getRange(2, 1, n, 1).getDisplayValues();
+    r.forEach(function (v, i) { if (v[3] !== '') baris.push([tgl[i][0], String(v[1]), String(v[2]), String(v[3]), String(v[KOSONG.pic - 1]), rapiYa_(v[KOSONG.beli - 1]), v[KOSONG.saran - 1]]); });
   }
   const sidik = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(baris), Utilities.Charset.UTF_8));
   return sidik === d.sidik ? { sama: true } : { sidik: sidik, baris: baris.reverse() };
@@ -670,6 +747,21 @@ function status_(d, trx) {
     b.sh.getRange(b.no, KOLOM.status).setValue(d.status);
     b.v[9] = d.status;
     return { log: [d.status === 'DIHAPUS' ? 'HAPUS' : 'PULIHKAN', pic, b.v[3] + (d.alasan ? ' | Alasan: ' + d.alasan : '')], hasil: objek_(b.v, b.sh.getRange(b.no, 1).getDisplayValue(), b.tab) };
+  });
+}
+
+/** Memindahkan stok rumah ke stok toko, di tab Stock maupun Stok Custom. */
+function rumahKeToko_(d, trx) {
+  return sekali_(trx, d, function () {
+    const pic = pic_(d.pic), b = cariBaris_([d.id])[0], qty = d.qty, rumah = Number(b.v[6]) || 0, toko = Number(b.v[7]) || 0;
+    if (rapiStatus_(b.v[9]) === 'DIHAPUS') throw new Error('Barang ini berstatus DIHAPUS.');
+    if (typeof qty !== 'number' || Math.floor(qty) !== qty || qty < 1) throw new Error('Jumlah tidak valid.');
+    cekAwal_(b.v, d.awal);
+    if (qty > rumah) throw new Error('Stok rumah hanya ' + rumah + '.');
+    b.v[6] = rumah - qty; b.v[7] = toko + qty; b.v[12] = 'Belum'; // stok toko bertambah, jadi label perlu dicetak lagi
+    b.sh.getRange(b.no, KOLOM.rumah, 1, 2).setNumberFormat('0').setValues([[b.v[6], b.v[7]]]);
+    b.sh.getRange(b.no, KOLOM.label).setValue('Belum');
+    return { log: ['RUMAH KE TOKO', pic, b.v[3] + ' x' + qty], hasil: objek_(b.v, b.sh.getRange(b.no, 1).getDisplayValue(), b.tab) };
   });
 }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.7.0">
+<link rel="stylesheet" href="css/style.css?v=1.8.7">
 </head>
 <body>
 <div class="atas">
@@ -62,7 +62,7 @@
   <section id="view-kosong" hidden>
     <div class="toolbar">
       <input id="kg-cari" class="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, toko, atau PIC" aria-label="Cari barang kosong">
-      <div id="kg-filter" class="seg" role="group" aria-label="Status ambil"><button data-a="Belum">Belum order</button><button data-a="Sudah">Sudah ambil</button><button data-a="">Semua</button></div>
+      <div id="kg-filter" class="seg" role="group" aria-label="Status beli"><button data-a="Belum">Belum order</button><button data-a="Sudah">Sudah beli</button><button data-a="">Semua</button></div>
       <button id="kg-reset">Reset</button>
     </div>
     <div class="toolbar">
@@ -90,7 +90,7 @@
     <div class="toolbar">
       <label>Dari <input id="r-dari" type="date"></label>
       <label>Sampai <input id="r-sampai" type="date"></label>
-      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option><option>PINDAH KE STOCK</option><option>CEK BARANG MASUK</option><option>GABUNG KE STOCK</option><option>KOSONGKAN BARANG MASUK</option><option>NOTES</option></select></label>
+      <label>Jenis <select id="r-jenis"><option value="">Semua</option><option>TERJUAL</option><option>KOREKSI</option><option>RUMAH KE TOKO</option><option>BARANG KOSONG</option><option>LUNA POS</option><option>TAMBAH</option><option>UBAH</option><option>HAPUS</option><option>PULIHKAN</option><option>PINDAH KE STOCK</option><option>CEK BARANG MASUK</option><option>GABUNG KE STOCK</option><option>KOSONGKAN BARANG MASUK</option><option>NOTES</option></select></label>
       <label>PIC <select id="r-pic"></select></label>
       <button id="r-kini">Hari ini</button>
       <button id="r-semua">Semua tanggal</button>
@@ -120,6 +120,11 @@
       <form id="form-pic" class="sebaris"><input id="pic-baru" aria-label="Nama PIC baru" placeholder="Nama PIC baru" autocomplete="off"><button type="submit">Tambah PIC</button></form>
       <p id="err-pic" class="err" role="alert"></p>
       <p class="hint">Tersimpan di browser ini. Komputer lain punya daftarnya sendiri.</p>
+    </div>
+    <div class="kartu blok">
+      <h2>Suara notifikasi</h2>
+      <p class="hint">Berbunyi 3 kali saat ada catatan baru di Notes, dan berhenti begitu Notes dibuka. Berlaku untuk komputer ini saja.</p>
+      <div class="sebaris"><select id="suara" aria-label="Suara notifikasi"><option value="sirine">Sirine</option><option value="bel">Es krim keliling</option><option value="nada">Nada pendek</option><option value="mati">Tanpa suara</option></select><button type="button" id="btn-suara">Coba suara</button></div>
     </div>
     <div class="kartu blok">
       <h2>Mode dan koneksi spreadsheet</h2>
@@ -224,6 +229,17 @@
     <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="masuk-ok"></button></div>
   </form>
 </dialog>
+<dialog id="dlg-rumah" aria-labelledby="rumah-judul">
+  <form id="form-rumah" novalidate>
+    <h2 id="rumah-judul">Pindahkan ke toko?</h2>
+    <p id="rumah-nama"></p>
+    <label class="isian">Jumlah dari rumah ke toko <input id="rumah-qty" inputmode="numeric" autocomplete="off"></label>
+    <p id="rumah-info" class="hint"></p>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pr" class="pic-list"></div></fieldset>
+    <p id="err-rumah" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit">Pindahkan</button></div>
+  </form>
+</dialog>
 <dialog id="dlg-note" aria-labelledby="note-judul">
   <form id="form-note" novalidate>
     <h2 id="note-judul">Selesaikan catatan?</h2>
@@ -295,10 +311,11 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.7.0"></script>
-<script src="js/versi.js?v=1.7.0"></script>
-<script src="js/pembaruan.js?v=1.7.0"></script>
-<script src="js/backend.js?v=1.7.0"></script>
-<script src="js/app.js?v=1.7.0"></script>
+<script src="js/apps-script.js?v=1.8.7"></script>
+<script src="js/versi.js?v=1.8.7"></script>
+<script src="js/pembaruan.js?v=1.8.7"></script>
+<script src="js/backend.js?v=1.8.7"></script>
+<script src="js/suara.js?v=1.8.7"></script>
+<script src="js/app.js?v=1.8.7"></script>
 </body>
 </html>

@@ -123,7 +123,7 @@ dialog form{display:grid;gap:15px}
   .seg{order:1;flex:1}.seg button{flex:1;padding:6px}
   thead{display:none}table,tbody{display:block}
   tbody tr{display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:13px 14px;border-bottom:1px solid var(--line);align-items:center}
-  td{border:0;padding:0}td.nama,td.pesan{grid-column:1/-1}td.harga{text-align:left}td.stok::before{content:"Stok ";font-weight:400;color:var(--soft)}
+  td{border:0;padding:0}td.nama,td.pesan{grid-column:1/-1}td.harga{grid-column:1/-1;text-align:left}td.rumah{text-align:left}td.rumah::before{content:"Rumah "}td.stok::before{content:"Toko ";font-weight:400;color:var(--soft)}
   .aksi button:first-child{margin-left:-10px}td.aksi{text-align:left;order:1}td.jual{order:2}
   .log{grid-template-columns:44px 1fr auto;gap:4px 12px;padding:12px 14px}.log>div:not(.kanan){grid-column:1/-1;order:1}.log .kanan{grid-column:1/-1;order:2;display:flex;justify-content:space-between;align-items:center}
   .bar{width:calc(100vw - 24px);padding-left:14px;gap:4px}.bar-teks{margin-right:auto;white-space:normal;font-size:14px}.bar button{padding:9px 10px}
@@ -265,3 +265,8 @@ textarea:focus { border-color: var(--blue); outline: 3px solid #2f6fe033; outlin
 #dlg-note #note-teks { max-height: 30vh; overflow: auto; }
 #nt-info:not(:empty) { margin-bottom: 10px; }
 @media (max-width: 700px) { #kg-tabel td.kg-saran { grid-column: 1 / -1; } }
+.rumah { color: var(--soft); }
+@media (max-width: 700px) {
+  #tabel tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+  #tabel td.aksi { white-space: normal; }
+}

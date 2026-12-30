@@ -6,7 +6,7 @@
   const RETENSI_HARI = 365;
   const KUNCI_SETELAN = 'sb-stock-setelan', KUNCI_GAGAL = 'sb-stock-belum-pasti';
   const FIELD = ['id', 'tgl', 'toko', 'sku', 'nama', 'kode', 'harga', 'rumah', 'stok', 'status', 'luna', 'label', 'tab', 'min']; // tab: 1 bila dari Stok Custom, min: stok minimal
-  const VERSI_SCRIPT = 14, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 11, VERSI_NOTES = 13, VERSI_MIN = 14; // samakan dengan VERSI di js/apps-script.js
+  const VERSI_SCRIPT = 16, VERSI_RIWAYAT = 7, VERSI_KOREKSI = 3, VERSI_KOLOM = 8, VERSI_MASUK = 11, VERSI_NOTES = 13, VERSI_MIN = 14, VERSI_RUMAH = 15; // samakan dengan VERSI di js/apps-script.js
   const SCRIPT_LAMA = 'Belum disimpan. Script di spreadsheet masih versi lama. Minta admin memperbaruinya: Pengaturan, bagian Memperbarui script.';
   let versiScript = 0;
   /* Mode testing (simulasi) dan produksi punya koneksi, salinan stok, dan riwayat sendiri-sendiri, supaya datanya tidak pernah bercampur. */
@@ -78,7 +78,7 @@
   async function tulis(aksi, data) {
     // Script lama mengabaikan tanggal koreksi tetapi tetap menyimpan, jadi versinya harus dicek sebelum mengirim.
     // Aksi lain tetap jalan dengan script lama selama susunan kolomnya masih cocok (dicek oleh 'tes').
-    const perlu = aksi === 'koreksi' ? VERSI_KOREKSI : aksi === 'selesaiNote' ? VERSI_NOTES : data.isi?.min !== undefined ? VERSI_MIN : /Masuk$/.test(aksi) ? VERSI_MASUK : data.baru || ['tambah', 'ubah', 'pindah', 'status'].includes(aksi) ? VERSI_KOLOM : 0;
+    const perlu = aksi === 'koreksi' ? VERSI_KOREKSI : aksi === 'selesaiNote' ? VERSI_NOTES : aksi === 'rumahKeToko' ? VERSI_RUMAH : data.isi?.min !== undefined ? VERSI_MIN : /Masuk$/.test(aksi) ? VERSI_MASUK : data.baru || ['tambah', 'ubah', 'pindah', 'status'].includes(aksi) ? VERSI_KOLOM : 0;
     if (versiScript < Math.max(perlu, VERSI_KOREKSI)) {
       await panggil('tes', {});
       if (versiScript < perlu) throw new Error(SCRIPT_LAMA);
@@ -118,7 +118,7 @@
   const isoTgl = t => { if (!t) return null; const [d, b, y] = t.split(' '); return `${y}-${String(BULAN[b]).padStart(2, '0')}-${d.padStart(2, '0')}`; };
   const uang = n => 'Rp' + (n || 0).toLocaleString('id-ID');
   const JENIS = { jual: 'TERJUAL', koreksi: 'KOREKSI', kosong: 'BARANG KOSONG', pindah: 'PINDAH KE STOCK', tambah: 'TAMBAH', ubah: 'UBAH',
-    cekMasuk: 'CEK BARANG MASUK', gabungMasuk: 'GABUNG KE STOCK', kosongkanMasuk: 'KOSONGKAN BARANG MASUK', selesaiNote: 'NOTES' };
+    cekMasuk: 'CEK BARANG MASUK', gabungMasuk: 'GABUNG KE STOCK', kosongkanMasuk: 'KOSONGKAN BARANG MASUK', selesaiNote: 'NOTES', rumahKeToko: 'RUMAH KE TOKO' };
   const jenisDari = (aksi, d) => JENIS[aksi] || (d.status === 'DIHAPUS' ? 'HAPUS' : 'PULIHKAN');
 
   /* Menyusun satu catatan riwayat dari hasil (h) dan data kiriman (d). Dipakai untuk penyimpanan yang baru terjadi
@@ -146,6 +146,7 @@
     }
     if (/MASUK$|^GABUNG/.test(jenis) && Array.isArray(h.baris)) return isi(h.baris.length + ' barang', { baris: h.baris });
     if (jenis === 'NOTES') return isi(h.catatan, { baris: [h.balasan ? 'Balasan: ' + h.balasan : 'Selesai tanpa balasan'] });
+    if (jenis === 'RUMAH KE TOKO') { const x = keObjek(h); return isi(x.nama + ' x' + d.qty, { baris: [`Stok rumah ${x.rumah + d.qty} → ${x.rumah}, stok toko ${x.stok - d.qty} → ${x.stok}`] }); }
     if (jenis === 'BARANG KOSONG') return Array.isArray(h) ? isi(h.map(x => x.nama + ' (sisa ' + x.sisa + ')').join(', '), {})
       : isi(ringkasan || d.ids.map(id => { const s = stok.find(x => x.id === id); return s ? s.nama + ' (sisa ' + s.stok + ')' : id; }).join(', '), {});
     if (jenis === 'LUNA POS' && d.items) return isi(d.items.map(x => x.nama).join(', '), { // jenis lama, sekarang memakai kolom IS LUNA
@@ -203,13 +204,13 @@
     const k = m => ({ url: '', kode: '', sheet: null, ...s.koneksi?.[m] });
     const koneksi = { testing: k('testing'), produksi: k('produksi') };
     if (!s.koneksi && s.url) koneksi.testing = { url: s.url, kode: s.kode || '', sheet: s.sheet || null }; // setelan sebelum ada mode
-    return { mode: MODE.includes(s.mode) ? s.mode : 'testing', koneksi, pic: Array.isArray(s.pic) ? s.pic : [],
+    return { mode: MODE.includes(s.mode) ? s.mode : 'testing', koneksi, pic: Array.isArray(s.pic) ? s.pic : [], suara: typeof s.suara === 'string' ? s.suara : 'sirine',
       get url() { return this.koneksi[this.mode].url; }, get kode() { return this.koneksi[this.mode].kode; }, get sheet() { return this.koneksi[this.mode].sheet; } };
   }
   // Digabung dengan isi terakhir, karena tab lain bisa sudah mengubah bagian yang lain.
   function simpanSetelan(ubah) {
-    const { mode, koneksi, pic } = susunSetelan(baca(KUNCI_SETELAN) || {});
-    localStorage.setItem(KUNCI_SETELAN, JSON.stringify({ mode, koneksi, pic, ...ubah({ mode, koneksi, pic }) }));
+    const { mode, koneksi, pic, suara } = susunSetelan(baca(KUNCI_SETELAN) || {});
+    localStorage.setItem(KUNCI_SETELAN, JSON.stringify({ mode, koneksi, pic, suara, ...ubah({ mode, koneksi, pic }) }));
   }
 
   const Backend = window.Backend = {
@@ -246,6 +247,7 @@
     },
 
     simpanPic(pic) { setelan.pic = pic; simpanSetelan(() => ({ pic })); },
+    simpanSuara(suara) { setelan.suara = suara; simpanSetelan(() => ({ suara })); },
     async sambungkan(url, kode, mode = setelan.mode) {
       const lain = MODE.find(m => m !== mode), kl = setelan.koneksi[lain], nama = { testing: 'Testing', produksi: 'Produksi' }[lain];
       const sama = () => new Error(`Spreadsheet ini sudah dipakai untuk Mode ${nama}. Kedua mode harus memakai spreadsheet yang berbeda.`);
@@ -297,7 +299,7 @@
       const h = await bacaBaru('daftarKosong', { sidik: sidikKosong });
       if (h.sama) return null;
       sidikKosong = h.sidik;
-      return h.baris.map(([tgl, toko, sku, nama, pic, ambil]) => ({ tgl, toko, sku, nama, pic, ambil }));
+      return h.baris.map(([tgl, toko, sku, nama, pic, ambil, saran]) => ({ tgl, toko, sku, nama, pic, ambil, saran }));
     },
     async simpanMasuk(aksi, data) {
       const { h, trx } = await tulis(aksi, data);
@@ -311,6 +313,7 @@
     },
     tambah: data => ubahStok('tambah', data),
     ubah: data => ubahStok('ubah', data),
+    rumahKeToko: data => ubahStok('rumahKeToko', data),
     pindah: data => ubahStok('pindah', data),
     setStatus: data => ubahStok('status', data)
   };
