@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.11.0">
+<link rel="stylesheet" href="css/style.css?v=1.12.1">
 </head>
 <body>
 <div class="atas">
@@ -34,6 +34,7 @@
       <label>Tambah Luna <select id="f-luna"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
       <label>Update Luna <select id="f-update"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
       <label>Cek Label <select id="f-label"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
+      <button id="f-reset" class="polos" hidden>Reset filter</button>
       <button id="btn-tambah">Tambah barang</button>
     </div>
     <p id="info" class="hint"></p>
@@ -57,7 +58,12 @@
       <button id="m-kosong">Kosongkan Barang Masuk</button>
     </div>
     <p id="m-info" class="hint"></p>
-    <div class="kartu"><table id="m-tabel"></table></div>
+    <h2 id="m-judul" class="bagian">Belum dicek <span id="m-n-belum" class="jumlah"></span></h2>
+    <div class="kartu"><table id="m-tabel" class="m-tabel"></table></div>
+    <div id="m-sudah" hidden>
+      <h2 class="bagian">Sudah dicek <span id="m-n-sudah" class="jumlah"></span></h2>
+      <div class="kartu"><table id="m-tabel-sudah" class="m-tabel"></table></div>
+    </div>
   </section>
 
   <section id="view-kosong" hidden>
@@ -333,11 +339,11 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.11.0"></script>
-<script src="js/versi.js?v=1.11.0"></script>
-<script src="js/pembaruan.js?v=1.11.0"></script>
-<script src="js/backend.js?v=1.11.0"></script>
-<script src="js/suara.js?v=1.11.0"></script>
-<script src="js/app.js?v=1.11.0"></script>
+<script src="js/apps-script.js?v=1.12.1"></script>
+<script src="js/versi.js?v=1.12.1"></script>
+<script src="js/pembaruan.js?v=1.12.1"></script>
+<script src="js/backend.js?v=1.12.1"></script>
+<script src="js/suara.js?v=1.12.1"></script>
+<script src="js/app.js?v=1.12.1"></script>
 </body>
 </html>

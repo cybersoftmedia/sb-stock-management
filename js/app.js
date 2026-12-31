@@ -97,6 +97,7 @@
   }
 
   /* ---------- Stock ---------- */
+  const SARING = ['#f-luna', '#f-update', '#f-label'];
   function cariBarang() {
     const kata = $('#cari').value.toLowerCase().split(/\s+/).filter(Boolean);
     const luna = $('#f-luna').value, label = $('#f-label').value, update = $('#f-update').value;
@@ -111,7 +112,7 @@
     return [q ? 'dipilih' : '', tandai.has(s.id) ? 'ditandai' : '', nilai(s.stok) - q <= 0 ? 'habis' : ''].join(' ').trim();
   }
   // Script lama belum mengirim status update, jadi tandanya tidak ditampilkan.
-  const tanda = s => s.custom ? '' : [['luna', 'Tambah Luna'], ['update', 'Update Luna'], ['label', 'Cek Label']].filter(([k]) => s[k]).map(([k, t]) => `<span class="tanda${s[k] === 'Sudah' ? ' ya' : ''}">${t} ${s[k].toLowerCase()}</span>`).join('');
+  const tanda = s => s.custom ? '' : '<div class="tanda-grup">' + [['luna', 'Tambah Luna'], ['update', 'Update Luna'], ['label', 'Cek Label']].filter(([k]) => s[k]).map(([k, t]) => `<span class="tanda${s[k] === 'Sudah' ? ' ya' : ''}">${t} ${s[k].toLowerCase()}</span>`).join('') + '</div>';
   const aksiRumah = s => nilai(s.rumah) > 0 ? [['rumah', 'Rumah ke toko']] : [];
   const selRumah = s => `<td class="num rumah">${esc((s.rumah ?? '') === '' ? '-' : s.rumah)}</td>`;
   function barisHtml(s) {
@@ -134,6 +135,7 @@
     $('#n-pending').hidden = !pending; $('#n-pending').textContent = pending;
     $$('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
     tampil = cariBarang();
+    $('#f-reset').hidden = !SARING.some(f => $(f).value);
     const fokus = document.activeElement?.closest('#tabel .qty')?.dataset.id;
     const jual = filter === 'PUBLISH';
     const n = tampil.length.toLocaleString('id-ID') + ' barang';
@@ -535,19 +537,26 @@
     const kata = $('#m-cari').value.toLowerCase().split(/\s+/).filter(Boolean);
     return (masuk || []).filter(x => kata.every(k => (x.nama + ' ' + x.sku + ' ' + x.kode + ' ' + x.kodeBaru).toLowerCase().includes(k)));
   }
+  function barisMasuk(x) {
+    const sudah = x.update === 'Sudah', kunci = !bisaCek(x);
+    // Bagiannya sudah menyebut dicek atau belum, jadi tandanya hanya untuk yang tidak terlihat dari situ.
+    const tandanya = (x.baru ? '<span class="tanda baru">Barang baru</span>' : '') + (kunci ? (x.cek === 'Sudah' ? '' : '<span class="tanda">Belum dicek</span>') + `<span class="tanda${sudah ? ' ya' : ''}">${sudah ? 'Sudah update' : 'Belum update'}</span>` : '');
+    return `<tr data-no="${x.no}" class="${centang.has(kunciBaris(x)) ? 'dipilih' : kunci ? 'terkunci' : ''}">
+          <td class="pilih"><input type="checkbox" ${dicek(x) ? 'checked' : ''} ${kunci ? 'disabled' : ''} aria-label="Jumlah ${esc(x.nama || x.sku)} sudah cocok"></td>
+          <td class="nama"><b>${esc(x.nama || '(tanpa nama)')}</b><small>${esc(x.sku || 'Tanpa SKU')}</small>${tandanya}${x.masalah ? `<p class="masalah">${esc(x.masalah)}</p>` : ''}</td>
+          <td class="kode" data-label="Kode">${esc(kodeMasuk(x))}</td><td class="num harga" data-label="Harga">${esc(hargaMasuk(x))}</td><td class="num" data-label="Stok (lama + masuk)">${esc(nilai(x.stokLama))} + <b>${esc(x.masuk === '' ? '?' : x.masuk)}</b></td></tr>`;
+  }
   function renderMasuk() {
     const list = tampilMasuk(), semua = masuk || [], bisa = list.filter(bisaCek), n = bisa.filter(dicek).length;
     const antre = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum').length, siap = semua.filter(x => x.cek === 'Sudah' && x.update === 'Belum' && !x.masalah).length, selesai = semua.filter(x => x.cek === 'Sudah' && x.update === 'Sudah').length;
-    $('#m-info').textContent = masukGagal && masuk ? 'Daftar gagal diperbarui: ' + masukGagal : !masuk ? '' : `${semua.length} barang, ${siap} siap digabungkan, ${selesai} sudah digabungkan. Hitung barangnya, lalu centang yang jumlahnya cocok. Yang abu-abu sudah dicek dan terkunci.`;
+    $('#m-info').textContent = masukGagal && masuk ? 'Daftar gagal diperbarui: ' + masukGagal : !masuk ? '' : `${semua.length} barang, ${siap} siap digabungkan, ${selesai} sudah digabungkan. Hitung barangnya, lalu centang yang jumlahnya cocok. Setelah disimpan, barangnya pindah ke bagian Sudah dicek dan terkunci.`;
     const pesan = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet.' : !masuk ? masukGagal || 'Memuat Barang Masuk…' : semua.length ? 'Tidak ada barang yang cocok.' : 'Belum ada barang masuk. Isi daftarnya di tab Barang Masuk pada spreadsheet.';
-    $('#m-tabel').innerHTML = `<thead><tr><th class="pilih"><input type="checkbox" id="m-semua" aria-label="Centang semua" ${bisa.length ? '' : 'disabled'}></th><th>Barang</th><th>Kode</th><th class="num">Harga</th><th class="num">Stok (lama + masuk)</th></tr></thead><tbody>`
-      + (list.map(x => {
-        const sudah = x.update === 'Sudah', lama = nilai(x.stokLama), ubah = centang.has(kunciBaris(x));
-        return `<tr data-no="${x.no}" class="${ubah ? 'dipilih' : bisaCek(x) ? '' : 'terkunci'}">
-          <td class="pilih"><input type="checkbox" ${dicek(x) ? 'checked' : ''} ${bisaCek(x) ? '' : 'disabled'} aria-label="Jumlah ${esc(x.nama || x.sku)} sudah cocok"></td>
-          <td class="nama"><b>${esc(x.nama || '(tanpa nama)')}</b><small>${esc(x.sku || 'Tanpa SKU')}</small>${x.baru ? '<span class="tanda baru">Barang baru</span>' : ''}<span class="tanda${x.cek === 'Sudah' ? ' ya' : ''}">${x.cek === 'Sudah' ? 'Sudah dicek' : 'Belum dicek'}</span><span class="tanda${sudah ? ' ya' : ''}">${sudah ? 'Sudah update' : 'Belum update'}</span>${x.masalah ? `<p class="masalah">${esc(x.masalah)}</p>` : ''}</td>
-          <td class="kode" data-label="Kode">${esc(kodeMasuk(x))}</td><td class="num harga" data-label="Harga">${esc(hargaMasuk(x))}</td><td class="num" data-label="Stok (lama + masuk)">${esc(nilai(x.stokLama))} + <b>${esc(x.masuk === '' ? '?' : x.masuk)}</b></td></tr>`;
-      }).join('') || `<tr><td colspan="5" class="pesan">${esc(pesan)}</td></tr>`) + '</tbody>';
+    const belum = list.filter(bisaCek), sudah = list.filter(x => !bisaCek(x)).sort((a, b) => (a.update === 'Sudah') - (b.update === 'Sudah')); // yang belum digabungkan lebih dulu
+    const judul = isi => `<thead><tr><th class="pilih">${isi}</th><th>Barang</th><th>Kode</th><th class="num">Harga</th><th class="num">Stok (lama + masuk)</th></tr></thead>`;
+    $('#m-judul').hidden = !list.length; $('#m-n-belum').textContent = belum.length; $('#m-n-sudah').textContent = sudah.length; $('#m-sudah').hidden = !sudah.length;
+    $('#m-tabel').innerHTML = judul(`<input type="checkbox" id="m-semua" aria-label="Centang semua" ${bisa.length ? '' : 'disabled'}>`)
+      + '<tbody>' + (belum.map(barisMasuk).join('') || `<tr><td colspan="5" class="pesan">${esc(sudah.length ? ($('#m-cari').value.trim() ? 'Tidak ada yang cocok di bagian ini.' : 'Semua barang sudah dicek.') : pesan)}</td></tr>`) + '</tbody>';
+    $('#m-tabel-sudah').innerHTML = judul('') + '<tbody>' + sudah.map(barisMasuk).join('') + '</tbody>';
     $('#m-semua').checked = !!bisa.length && n === bisa.length; $('#m-semua').indeterminate = n > 0 && n < bisa.length;
     $('#m-gabung').disabled = !antre; $('#m-kosong').disabled = !selesai;
     $('#bar-masuk').hidden = $('#view-masuk').hidden || !centang.size;
@@ -919,7 +928,8 @@
     $('#sc-tabel').addEventListener('click', klikAksi);
     $('#sc-cari').oninput = renderStokCustom;
     $('#sc-filter').onclick = e => { const b = e.target.closest('button'); if (b) { hapusCustom = b.dataset.h === '1'; renderStokCustom(); } };
-    for (const f of ['#f-luna', '#f-label', '#f-update']) $(f).onchange = () => { $('#cari').value = ''; batas = 50; renderTabel(); };
+    $('#f-reset').onclick = () => { for (const f of SARING) $(f).value = ''; batas = 50; renderTabel(); $('#f-luna').focus(); };
+    for (const f of SARING) $(f).onchange = () => { $('#cari').value = ''; batas = 50; renderTabel(); };
     $('#bar-kosong').onclick = () => { kosongkan(); renderTabel(); };
     $('#form-custom').onsubmit = simpanCustom;
     $('#form-custom').oninput = e => {
