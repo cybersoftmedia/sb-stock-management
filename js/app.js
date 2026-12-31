@@ -13,13 +13,17 @@
 
   const pilih = new Map();      // id → jumlah terjual yang sedang diisi di daftar
   const custom = new Map();     // barang belum terdaftar yang ikut dijual, id sementara → data barang
+  const MAKS_CEPAT = 150;       // samakan dengan script di spreadsheet
+  const tandai = new Set();     // id barang yang dicentang untuk aksi cepat, terpisah dari penjualan
+  let aksiCepat = '';           // 'luna', 'update', atau 'kosong'
   let customNo = 0, revisiId = null;
   let filter = 'PUBLISH', batas = 50, tampil = [];
   let totalManual = null;       // null = ikut hitungan otomatis
   let nota = null;              // penjualan yang baru disimpan
   let koreksi = null;           // penjualan yang sedang dikoreksi
-  let editId = null, editAsal = null, modeForm = 'tambah', labelManual = false, statusAksi = null, sibuk = false;
+  let editId = null, editAsal = null, modeForm = 'tambah', statusAksi = null, sibuk = false;
 
+  const manual = new Set();     // status di formulir yang sudah dipilih sendiri: 'label', 'update'
   const byId = id => custom.get(id) || Backend.stock().find(s => s.id === id);
 
   /* ---------- Alat bersama ---------- */
@@ -49,7 +53,7 @@
       const baru = await Backend.muat();
       muatTerakhir = Date.now(); renderVersi(); muatRiwayat(); muatMasuk(); muatKosong(); muatNotes();
       if (!sibuk) sync('Diperbarui ' + new Date().toTimeString().slice(0, 5));
-      if (baru) { for (const id of pilih.keys()) if (byId(id)?.status !== 'PUBLISH') pilih.delete(id); renderSemua(); segarkanDialog(); }
+      if (baru) { for (const id of pilih.keys()) if (byId(id)?.status !== 'PUBLISH') pilih.delete(id); for (const id of tandai) if (byId(id)?.status !== filter || byId(id).tab) tandai.delete(id); renderSemua(); segarkanDialog(); }
     } catch (e) { if (!sibuk) sync('Stok gagal dimuat'); if (manual) toast(e.message); }
     finally { muat.jalan = false; }
   }
@@ -60,6 +64,7 @@
     if ($('#dlg-koreksi').open) renderKoreksi();
     if ($('#dlg-barang').open) segarkanForm();
     if ($('#dlg-rumah').open) renderRumah();
+    if ($('#dlg-cepat').open) renderCepat();
   }
 
   const ambilPic = name => $(`input[name="${name}"]:checked`)?.value || '';
@@ -94,8 +99,8 @@
   /* ---------- Stock ---------- */
   function cariBarang() {
     const kata = $('#cari').value.toLowerCase().split(/\s+/).filter(Boolean);
-    const luna = $('#f-luna').value, label = $('#f-label').value;
-    return Backend.stock().filter(s => !s.tab && s.status === filter && (!luna || s.luna === luna) && (!label || s.label === label) && kata.every(k => (s.nama + ' ' + s.sku + ' ' + s.kode).toLowerCase().includes(k)));
+    const luna = $('#f-luna').value, label = $('#f-label').value, update = $('#f-update').value;
+    return Backend.stock().filter(s => !s.tab && s.status === filter && (!luna || s.luna === luna) && (!label || s.label === label) && (!update || s.update === update) && kata.every(k => (s.nama + ' ' + s.sku + ' ' + s.kode).toLowerCase().includes(k)));
   }
   function isiStok(s) {
     const q = pilih.get(s.id), stok = s.stok === '' ? '-' : s.stok;
@@ -103,15 +108,16 @@
   }
   function kelasBaris(s) {
     const q = pilih.get(s.id) || 0;
-    return [q ? 'dipilih' : '', nilai(s.stok) - q <= 0 ? 'habis' : ''].join(' ').trim();
+    return [q ? 'dipilih' : '', tandai.has(s.id) ? 'ditandai' : '', nilai(s.stok) - q <= 0 ? 'habis' : ''].join(' ').trim();
   }
-  const tanda = s => s.custom ? '' : `<span class="tanda${s.luna === 'Sudah' ? ' ya' : ''}">Luna ${s.luna === 'Sudah' ? 'sudah' : 'belum'}</span><span class="tanda${s.label === 'Sudah' ? ' ya' : ''}">Label ${s.label === 'Sudah' ? 'sudah' : 'belum'}</span>`;
+  // Script lama belum mengirim status update, jadi tandanya tidak ditampilkan.
+  const tanda = s => s.custom ? '' : [['luna', 'Tambah Luna'], ['update', 'Update Luna'], ['label', 'Cek Label']].filter(([k]) => s[k]).map(([k, t]) => `<span class="tanda${s[k] === 'Sudah' ? ' ya' : ''}">${t} ${s[k].toLowerCase()}</span>`).join('');
   const aksiRumah = s => nilai(s.rumah) > 0 ? [['rumah', 'Rumah ke toko']] : [];
   const selRumah = s => `<td class="num rumah">${esc((s.rumah ?? '') === '' ? '-' : s.rumah)}</td>`;
   function barisHtml(s) {
     const jual = filter === 'PUBLISH', aksi = s.custom ? [['revisi', 'Revisi']] : filter === 'DIHAPUS' ? [['pulih', 'Pulihkan']] : [...aksiRumah(s), ['ubah', 'Ubah'], ['hapus', 'Hapus']];
     return `<tr data-id="${s.id}" class="${kelasBaris(s)}">
-          <td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || (s.custom ? 'Barang custom' : 'Tanpa SKU'))}</small>${tanda(s)}</td>
+          ${filter === 'DIHAPUS' ? '' : `<td class="pilih">${s.custom ? '' : `<input type="checkbox" data-tandai ${tandai.has(s.id) ? 'checked' : ''} aria-label="Pilih ${esc(s.nama)}">`}</td>`}<td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || (s.custom ? 'Barang custom' : 'Tanpa SKU'))}</small>${tanda(s)}</td>
           <td class="tgl">${esc(s.tgl)}</td><td class="num harga">${esc(teksHarga(s.harga))}</td>${selRumah(s)}<td class="num stok">${isiStok(s)}</td>
           ${jual ? `<td class="num jual">${qtyHtml(s.id, pilih.get(s.id), s.nama)}</td>` : ''}
           <td class="aksi">${aksi.map(([a, t]) => `<button class="polos" data-aksi="${a}">${t}</button>`).join('')}</td></tr>`;
@@ -135,9 +141,10 @@
       : filter === 'DIHAPUS' ? n + '. Barisnya tetap ada di spreadsheet dan bisa dipulihkan.' : n + '. Bisa dijual setelah admin mengubah kolom STATUS menjadi PUBLISH di spreadsheet.';
     const kosong = !Backend.terhubung() ? 'Belum terhubung ke spreadsheet. Buka tab Pengaturan untuk menghubungkan.'
       : !Backend.stock().length ? 'Data stok sedang diambil dari spreadsheet.' : 'Tidak ada barang yang cocok.';
-    $('#tabel').innerHTML = `<thead><tr><th>Barang</th><th class="tgl">Tanggal</th><th class="num">Harga</th><th class="num">Stok rumah</th><th class="num">Stok toko</th>${jual ? '<th class="num">Terjual</th>' : ''}<th></th></tr></thead><tbody>`
+    $('#tabel').classList.toggle('bisa-pilih', filter !== 'DIHAPUS');
+    $('#tabel').innerHTML = `<thead><tr>${filter === 'DIHAPUS' ? '' : '<th class="pilih"><input type="checkbox" id="tandai-semua" aria-label="Pilih semua barang yang cocok"></th>'}<th>Barang</th><th class="tgl">Tanggal</th><th class="num">Harga</th><th class="num">Stok rumah</th><th class="num">Stok toko</th>${jual ? '<th class="num">Terjual</th>' : ''}<th></th></tr></thead><tbody>`
       + (jual ? [...custom.values()].map(barisHtml).join('') : '') + (tampil.slice(0, batas).map(barisHtml).join('')
-        || `<tr><td colspan="7" class="pesan">${kosong}</td></tr>`) + '</tbody>';
+        || `<tr><td colspan="8" class="pesan">${kosong}</td></tr>`) + '</tbody>';
     if (fokus) $(`#tabel .qty[data-id="${fokus}"] input`)?.focus({ preventScroll: true });
     $('#lagi').hidden = tampil.length <= batas;
     renderBar();
@@ -155,6 +162,63 @@
     $('#dock').hidden = $('#view-stock').hidden || filter !== 'PUBLISH' || !Backend.terhubung();
     $('#bar').hidden = !pcs || $('#view-stock').hidden;
     $('#bar-teks').textContent = `${pilih.size} barang, ${pcs} pcs`;
+    renderTandai();
+  }
+
+  /* ---------- Aksi cepat untuk barang yang dicentang ---------- */
+  function renderTandai() {
+    $('#bar-cepat').hidden = !tandai.size || $('#view-stock').hidden;
+    $('#bar-cepat-teks').textContent = `${tandai.size} dicentang`;
+    const semua = $('#tandai-semua'); if (!semua) return;
+    const n = tampil.filter(s => tandai.has(s.id)).length;
+    semua.checked = n > 0 && n === tampil.length; semua.indeterminate = n > 0 && n < tampil.length; semua.disabled = !tampil.length;
+  }
+  function ubahTandai(e) {
+    const el = e.target, semua = el.id === 'tandai-semua';
+    if (!semua && !el.matches('[data-tandai]')) return;
+    const ids = semua ? tampil.map(s => s.id) : [el.closest('tr').dataset.id];
+    let penuh = false;
+    for (const id of ids) {
+      if (!el.checked) tandai.delete(id);
+      else if (tandai.size < MAKS_CEPAT || tandai.has(id)) tandai.add(id);
+      else { penuh = true; break; }
+    }
+    if (penuh) toast(`Paling banyak ${MAKS_CEPAT} barang sekali simpan.`);
+    segarkanTandai();
+  }
+  // Hanya centang dan warna baris yang diperbarui, supaya isian jumlah yang sedang diketik tidak hilang.
+  function segarkanTandai() {
+    $$('#tabel [data-tandai]').forEach(i => { const tr = i.closest('tr'); i.checked = tandai.has(tr.dataset.id); tr.className = kelasBaris(byId(tr.dataset.id)); });
+    renderTandai();
+  }
+  const NAMA_LUNA = { luna: 'Tambah Luna', update: 'Update Luna' };
+  function renderCepat() {
+    if (!tandai.size) { $('#dlg-cepat').close(); return; }
+    const luna = NAMA_LUNA[aksiCepat], n = tandai.size;
+    $('#cepat-judul').textContent = luna ? 'Ubah status ' + luna : 'Masukkan ke Barang Kosong';
+    $('#cepat-teks').textContent = luna ? `Berlaku untuk ${n} barang di bawah ini.` : `${n} barang di bawah ini masuk ke tab Barang Kosong dengan status Belum order. Stoknya tidak berubah.`;
+    $('#cepat-luna').hidden = !luna; $('#cepat-luna legend').textContent = luna + ' menjadi';
+    $('#cepat-ok').textContent = luna ? `Ubah ${n} barang` : `Masukkan ${n} barang`;
+    $('#cepat-list').innerHTML = [...tandai].map(id => {
+      const s = byId(id);
+      return `<div class="baris"><b>${esc(s.nama)}</b><span></span><button type="button" class="polos buang" data-buang="${esc(id)}" aria-label="Keluarkan ${esc(s.nama)}" title="Keluarkan">${IKON_HAPUS}</button>
+        <span class="hint">${luna ? luna + ' ' + (s[aksiCepat] || 'Belum').toLowerCase() : `Stok toko ${esc(s.stok === '' ? '-' : s.stok)}, stok rumah ${esc((s.rumah ?? '') === '' ? '-' : s.rumah)}`}</span></div>`;
+    }).join('');
+  }
+  function bukaCepat(aksi) {
+    aksiCepat = aksi; renderCepat(); bukaDialog('#dlg-cepat');
+    // Bila semuanya sama, tujuannya pasti kebalikannya. Bila campuran, dibiarkan dipilih sendiri.
+    const kini = new Set([...tandai].map(id => byId(id)[aksi]));
+    if (NAMA_LUNA[aksi] && kini.size === 1) $(`input[name="cepat-luna"][value="${kini.has('Sudah') ? 'Belum' : 'Sudah'}"]`).checked = true;
+  }
+  async function simpanCepat(e) {
+    e.preventDefault();
+    const pic = ambilPic('pc'), luna = ambilPic('cepat-luna'), ids = [...tandai], err = $('#err-cepat'), keLuna = NAMA_LUNA[aksiCepat];
+    if (keLuna && !luna) { err.textContent = 'Pilih Sudah atau Belum.'; return; }
+    if (!pic) { err.textContent = 'Pilih PIC terlebih dahulu.'; return; }
+    if (!await simpan('#err-cepat', () => keLuna ? Backend.ubahLuna({ pic, ids, kolom: aksiCepat, luna }) : Backend.tandaiKosong({ pic, ids }))) return;
+    tandai.clear(); $('#dlg-cepat').close(); renderSemua();
+    toast(keLuna ? `${keLuna} ${ids.length} barang menjadi ${luna}.` : ids.length + ' barang masuk ke Barang Kosong.');
   }
 
   /* ---------- Barang custom: belum terdaftar, masuk ke tab Stok Custom bersama penjualannya ---------- */
@@ -308,7 +372,7 @@
   }
 
   /* ---------- Tambah, ubah, hapus ---------- */
-  const LABEL = { nama: 'Nama', sku: 'SKU', kode: 'Kode', toko: 'Toko', harga: 'Harga', stok: 'Stok toko', min: 'Stok minimal', rumah: 'Stok rumah', luna: 'Is Luna', label: 'Is Labeled' };
+  const LABEL = { nama: 'Nama', sku: 'SKU', kode: 'Kode', toko: 'Toko', harga: 'Harga', stok: 'Stok toko', min: 'Stok minimal', rumah: 'Stok rumah', luna: 'Tambah Luna', label: 'Cek Label', update: 'Update Luna' };
   const WAJIB_STOCK = ['nama', 'sku', 'kode', 'harga', 'stok'];
   // "45.000" menjadi angka, "45000/30000" tetap teks.
   function nilaiIsian(k, t) {
@@ -335,18 +399,21 @@
     $('#beda').innerHTML = b.length ? '<b>Yang akan berubah</b><br>' + b.map(esc).join('<br>') : '';
     if (modeForm === 'ubah') $('#barang-ok').textContent = b.length ? `Simpan ${b.length} perubahan` : 'Simpan perubahan';
   }
-  // Label harga harus dicetak lagi bila stok bertambah atau isi labelnya berubah. Pilihan manual tetap menang.
+  // Label harga harus dicetak lagi dan Luna harus diperbarui bila stok bertambah atau isi labelnya berubah. Pilihan manual tetap menang.
   function aturLabel() {
     const f = $('#form-barang').elements, s = editAsal, d = bacaForm();
-    const berubah = modeForm !== 'tambah' && s.label === 'Sudah' && (nilai(d.stok) > nilai(s.stok) || ['nama', 'sku', 'kode', 'harga'].some(k => String(s[k]).trim() !== String(d[k])));
-    if (!labelManual && modeForm !== 'tambah') f.label.value = berubah ? 'Belum' : s.label;
-    $('#label-info').hidden = !berubah || labelManual;
+    const berubah = modeForm !== 'tambah' && (nilai(d.stok) > nilai(s.stok) || ['nama', 'sku', 'kode', 'harga'].some(k => String(s[k]).trim() !== String(d[k])));
+    const otomatis = ['label', 'update'].filter(k => !manual.has(k));
+    if (modeForm !== 'tambah') for (const k of otomatis) f[k].value = berubah ? 'Belum' : s[k];
+    const kembali = berubah ? otomatis.filter(k => s[k] === 'Sudah') : [];
+    $('#label-info').hidden = !kembali.length;
+    $('#label-info').textContent = kembali.map(k => LABEL[k]).join(' dan ') + ' otomatis menjadi Belum karena stok bertambah atau data barangnya berubah.';
   }
   function bukaBarang(id, mode) {
-    editId = id; modeForm = mode || (id ? 'ubah' : 'tambah'); labelManual = false;
+    editId = id; modeForm = mode || (id ? 'ubah' : 'tambah'); manual.clear();
     // nilai saat formulir dibuka, bukan nilai yang mungkin masuk belakangan
     editAsal = id ? { ...byId(id) } : {};
-    for (const k of ['luna', 'label']) editAsal[k] = editAsal[k] || 'Belum';
+    for (const k of ['luna', 'label', 'update']) editAsal[k] = editAsal[k] || 'Belum';
     const f = $('#form-barang').elements;
     Object.keys(LABEL).forEach(k => { f[k].value = editAsal[k] ?? ''; });
     $('#barang-judul').textContent = { tambah: 'Tambah barang baru', ubah: 'Ubah barang', pindah: 'Pindahkan ke Stock' }[modeForm];
@@ -380,7 +447,7 @@
       : modeForm === 'pindah' ? Backend.pindah({ pic, id: editId, isi, awal }) : Backend.tambah({ pic, isi }));
     if (!ok) return;
     $('#dlg-barang').close();
-    if (modeForm === 'tambah') { filter = 'PENDING REVIEW'; $('#cari').value = $('#f-luna').value = $('#f-label').value = ''; }
+    if (modeForm === 'tambah') { if (filter !== 'PENDING REVIEW') tandai.clear(); filter = 'PENDING REVIEW'; $('#cari').value = $('#f-luna').value = $('#f-label').value = $('#f-update').value = ''; }
     toast({ tambah: 'Barang masuk ke Pending review.', ubah: 'Perubahan tersimpan.', pindah: 'Barang pindah ke Stock dan menunggu review admin.' }[modeForm]);
     renderSemua();
   }
@@ -419,7 +486,7 @@
     if (statusAksi.status === 'DIHAPUS' && !alasan) { $('#err-status').textContent = 'Alasan wajib diisi.'; return; }
     if (!pic) { $('#err-status').textContent = 'Pilih PIC terlebih dahulu.'; return; }
     if (!await simpan('#err-status', () => Backend.setStatus({ ...statusAksi, pic, alasan }))) return;
-    pilih.delete(statusAksi.id);
+    pilih.delete(statusAksi.id); tandai.delete(statusAksi.id);
     $('#dlg-status').close(); toast('Status barang tersimpan.'); renderSemua();
   }
 
@@ -818,7 +885,7 @@
 
     $('#cari').oninput = () => { batas = 50; renderTabel(); };
     $('#cari').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#tabel .qty input')?.select(); } };
-    $('#filter').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.f; batas = 50; renderTabel(); } };
+    $('#filter').onclick = e => { const b = e.target.closest('button'); if (b) { if (filter !== b.dataset.f) tandai.clear(); filter = b.dataset.f; batas = 50; renderTabel(); } };
     const pengamat = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       muatLanjutan();
@@ -842,10 +909,17 @@
       if (a === 'rumah') bukaRumah(id); else if (a === 'ubah' || a === 'pindah') bukaBarang(id, a); else bukaStatus(id, a);
     };
     $('#tabel').addEventListener('click', klikAksi);
+    $('#tabel').addEventListener('change', ubahTandai);
+    $('#cepat-batal').onclick = () => { tandai.clear(); segarkanTandai(); };
+    $('#cepat-ke-luna').onclick = () => bukaCepat('luna');
+    $('#cepat-ke-update').onclick = () => bukaCepat('update');
+    $('#cepat-ke-kosong').onclick = () => bukaCepat('kosong');
+    $('#cepat-list').onclick = e => { const b = e.target.closest('[data-buang]'); if (b && !sibuk) { tandai.delete(b.dataset.buang); segarkanTandai(); renderCepat(); } };
+    $('#form-cepat').onsubmit = simpanCepat;
     $('#sc-tabel').addEventListener('click', klikAksi);
     $('#sc-cari').oninput = renderStokCustom;
     $('#sc-filter').onclick = e => { const b = e.target.closest('button'); if (b) { hapusCustom = b.dataset.h === '1'; renderStokCustom(); } };
-    for (const f of ['#f-luna', '#f-label']) $(f).onchange = () => { $('#cari').value = ''; batas = 50; renderTabel(); };
+    for (const f of ['#f-luna', '#f-label', '#f-update']) $(f).onchange = () => { $('#cari').value = ''; batas = 50; renderTabel(); };
     $('#bar-kosong').onclick = () => { kosongkan(); renderTabel(); };
     $('#form-custom').onsubmit = simpanCustom;
     $('#form-custom').oninput = e => {
@@ -872,7 +946,7 @@
       const d = e.target.dataset;
       if (d.koreksi) bukaKoreksi(d.koreksi);
     };
-    $('#form-barang').oninput = e => { if (e.target.name === 'label') labelManual = true; aturLabel(); renderBeda(); };
+    $('#form-barang').oninput = e => { if (['label', 'update'].includes(e.target.name)) manual.add(e.target.name); aturLabel(); renderBeda(); };
     $('#tinjau-list').onclick = e => { const b = e.target.closest('[data-buang]'); if (b && !sibuk) buangTinjau(b.dataset.buang); };
     $('#form-barang').onsubmit = simpanBarang;
     $('#form-status').onsubmit = simpanStatus;

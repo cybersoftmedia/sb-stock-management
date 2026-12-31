@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.8.7">
+<link rel="stylesheet" href="css/style.css?v=1.11.0">
 </head>
 <body>
 <div class="atas">
@@ -31,8 +31,9 @@
       <div id="filter" class="seg" role="group" aria-label="Status barang">
         <button data-f="PUBLISH">Publish</button><button data-f="PENDING REVIEW">Pending review <span id="n-pending" class="count" hidden></span></button><button data-f="DIHAPUS">Dihapus</button>
       </div>
-      <label>Luna <select id="f-luna"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
-      <label>Label <select id="f-label"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
+      <label>Tambah Luna <select id="f-luna"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
+      <label>Update Luna <select id="f-update"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
+      <label>Cek Label <select id="f-label"><option value="">Semua</option><option>Sudah</option><option>Belum</option></select></label>
       <button id="btn-tambah">Tambah barang</button>
     </div>
     <p id="info" class="hint"></p>
@@ -187,6 +188,14 @@
   <button id="bar-lanjut" class="primary">Periksa dan simpan</button>
 </div>
 
+<div id="bar-cepat" class="bar" hidden>
+  <span id="bar-cepat-teks" class="bar-teks"></span>
+  <button id="cepat-batal" class="polos">Batalkan</button>
+  <button id="cepat-ke-luna">Tambah Luna</button>
+  <button id="cepat-ke-update">Update Luna</button>
+  <button id="cepat-ke-kosong">Masukkan ke Barang Kosong</button>
+</div>
+
 <div id="bar-masuk" class="bar" hidden>
   <span id="bar-masuk-teks" class="bar-teks"></span>
   <button id="m-batal" class="polos">Batalkan</button>
@@ -204,6 +213,18 @@
     <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pj" class="pic-list"></div></fieldset>
     <p id="err-tinjau" class="err" role="alert"></p>
     <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="tinjau-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-cepat" aria-labelledby="cepat-judul">
+  <form id="form-cepat" novalidate>
+    <h2 id="cepat-judul"></h2>
+    <p id="cepat-teks"></p>
+    <div id="cepat-list" class="baris-list"></div>
+    <fieldset id="cepat-luna" class="pic"><legend>Tambah Luna menjadi</legend><div class="pic-list"><label><input type="radio" name="cepat-luna" value="Sudah"><span>Sudah</span></label><label><input type="radio" name="cepat-luna" value="Belum"><span>Belum</span></label></div></fieldset>
+    <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pc" class="pic-list"></div></fieldset>
+    <p id="err-cepat" class="err" role="alert"></p>
+    <div class="dlg-actions"><button type="button" data-close>Kembali</button><button class="primary" type="submit" id="cepat-ok"></button></div>
   </form>
 </dialog>
 
@@ -289,9 +310,10 @@
       <label><span class="wajib">Stok toko</span> <input name="stok" autocomplete="off"></label>
       <label>Stok minimal <input name="min" inputmode="numeric" autocomplete="off"></label>
       <label>Stok rumah <input name="rumah" autocomplete="off"></label>
-      <label>Is Luna <select name="luna"><option>Sudah</option><option>Belum</option></select></label>
-      <label>Is Labeled <select name="label"><option>Sudah</option><option>Belum</option></select></label>
-      <p id="label-info" class="hint full" hidden>Is Labeled otomatis menjadi Belum karena stok bertambah atau isi labelnya berubah, jadi label perlu dicetak lagi.</p>
+      <label>Tambah Luna <select name="luna"><option>Sudah</option><option>Belum</option></select></label>
+      <label>Update Luna <select name="update"><option>Sudah</option><option>Belum</option></select></label>
+      <label>Cek Label <select name="label"><option>Sudah</option><option>Belum</option></select></label>
+      <p id="label-info" class="hint full" hidden></p>
     </div>
     <div id="beda" class="beda"></div>
     <fieldset class="pic"><legend>PIC</legend><div data-pic-list="pb" class="pic-list"></div></fieldset>
@@ -311,11 +333,11 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.8.7"></script>
-<script src="js/versi.js?v=1.8.7"></script>
-<script src="js/pembaruan.js?v=1.8.7"></script>
-<script src="js/backend.js?v=1.8.7"></script>
-<script src="js/suara.js?v=1.8.7"></script>
-<script src="js/app.js?v=1.8.7"></script>
+<script src="js/apps-script.js?v=1.11.0"></script>
+<script src="js/versi.js?v=1.11.0"></script>
+<script src="js/pembaruan.js?v=1.11.0"></script>
+<script src="js/backend.js?v=1.11.0"></script>
+<script src="js/suara.js?v=1.11.0"></script>
+<script src="js/app.js?v=1.11.0"></script>
 </body>
 </html>

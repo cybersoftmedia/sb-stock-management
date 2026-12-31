@@ -15,6 +15,12 @@ Aplikasi stok berbasis HTML dengan Google Spreadsheet sebagai database. Tidak pe
 3. Admin menekan **Gabungkan ke Stock**. Hanya baris yang sudah dicek dan belum digabungkan yang diproses.
 4. Setelah diperiksa, admin menekan **Kosongkan Barang Masuk**.
 
+## Aksi cepat di Stock
+
+Centang beberapa barang di menu **Stock**, lalu pilih **Tambah Luna** atau **Update Luna** untuk mengubah statusnya (Sudah atau Belum), atau **Masukkan ke Barang Kosong**. Paling banyak 150 barang sekali simpan. Centang ini terpisah dari jumlah Terjual, dan stok tidak berubah.
+
+**TAMBAH LUNA** berarti barang sudah diinput ke Luna POS. **UPDATE LUNA** berarti perubahan terakhirnya sudah diperbarui di Luna POS. Status ini otomatis kembali Belum bila nama, SKU, kode, atau harga berubah, atau stok toko bertambah.
+
 ## Barang Kosong
 
 Menu **Barang Kosong** hanya menampilkan isi tab dengan nama yang sama. Status dibeli atau belum diubah di kolom **SUDAH BELI** pada spreadsheet, dan barisnya otomatis kuning bila sudah dibeli. **SARAN ORDER** terisi sendiri dari **STOK MINIMAL** di tab Stock dikurangi stok rumah dan stok toko saat ini, dan hanya sebagai rekomendasi.

@@ -158,8 +158,8 @@ main { padding-bottom: calc(var(--dock, 0px) + 100px); }
 .tanda { display: inline-block; margin: 5px 6px 0 0; padding: 1px 8px; border-radius: 6px; font-size: 12px; color: var(--soft); background: #eef1f7; }
 .tanda.ya { color: #14653a; background: #dff3e6; }
 #sc-info { margin-bottom: 10px; }
-#tinjau-list .baris { grid-template-columns: minmax(0, 1fr) auto auto; }
-#tinjau-list .buang { grid-column: 3; grid-row: 1 / span 2; padding: 6px; display: flex; color: var(--red); }
+#tinjau-list .baris, #cepat-list .baris { grid-template-columns: minmax(0, 1fr) auto auto; }
+#tinjau-list .buang, #cepat-list .buang { grid-column: 3; grid-row: 1 / span 2; padding: 6px; display: flex; color: var(--red); }
 .grid select { font-weight: 400; font-size: 15px; width: 100%; }
 form.pindah .wajib::after { content: " *"; color: var(--red); }
 @media (max-width: 480px) {
@@ -269,4 +269,30 @@ textarea:focus { border-color: var(--blue); outline: 3px solid #2f6fe033; outlin
 @media (max-width: 700px) {
   #tabel tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
   #tabel td.aksi { white-space: normal; }
+}
+
+/* Aksi cepat di Stock. Bilahnya naik satu tingkat bila bilah penjualan juga sedang tampil. */
+tr.ditandai:not(.dipilih), tr.ditandai:not(.dipilih):hover { background: #f1f5fd; }
+#bar:not([hidden]) ~ #bar-cepat { bottom: calc(var(--dock, 0px) + 84px); }
+body:has(#bar-cepat:not([hidden])) main { padding-bottom: calc(var(--dock, 0px) + 180px); }
+@media (max-width: 700px) {
+  #bar-cepat { flex-wrap: wrap; }
+  #bar-cepat #cepat-ke-luna, #bar-cepat #cepat-ke-update, #bar-cepat #cepat-ke-kosong { flex: 1; }
+  #tabel.bisa-pilih thead, #tabel.bisa-pilih thead tr { display: block; }
+  #tabel.bisa-pilih thead tr { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #tabel.bisa-pilih thead th { display: none; }
+  #tabel.bisa-pilih thead .pilih { display: flex; align-items: center; gap: 12px; padding: 0; width: auto; border: 0; }
+  #tabel.bisa-pilih thead .pilih::after { content: "Centang semua"; }
+  #tabel.bisa-pilih tbody tr { grid-template-columns: 32px minmax(0, 1fr) auto; }
+  #tabel.bisa-pilih td.pilih { align-self: start; width: auto; }
+  #tabel.bisa-pilih td.nama, #tabel.bisa-pilih td.harga { grid-column: 2 / -1; }
+  #tabel.bisa-pilih td.rumah { grid-column: 2; }
+  #tabel.bisa-pilih td.stok, #tabel.bisa-pilih td.jual { grid-column: 3; }
+  #tabel.bisa-pilih td.aksi { grid-column: 1 / 3; }
+  #tabel.bisa-pilih td.pesan { grid-column: 1 / -1; }
+}
+/* Filter Stock sudah tiga, jadi pencarian dan Tambah barang di baris pertama, filter di baris kedua. */
+@media (min-width: 701px) {
+  #view-stock #cari { flex: 1 1 60%; }
+  #view-stock .toolbar > .seg, #view-stock .toolbar > label { order: 1; }
 }
