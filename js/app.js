@@ -27,8 +27,8 @@
   const byId = id => custom.get(id) || Backend.stock().find(s => s.id === id);
 
   /* ---------- Alat bersama ---------- */
-  function toast(t) {
-    const el = $('#toast'); el.textContent = t; el.hidden = false;
+  function toast(t, salah) {
+    const el = $('#toast'); el.textContent = t; el.className = salah ? 'salah' : ''; el.hidden = false;
     clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3500);
   }
   function sync(t, jalan) { $('#sync').textContent = t; $('#sync').className = jalan ? 'busy' : ''; }
@@ -118,7 +118,7 @@
   function barisHtml(s) {
     const jual = filter === 'PUBLISH', aksi = s.custom ? [['revisi', 'Revisi']] : filter === 'DIHAPUS' ? [['pulih', 'Pulihkan']] : [...aksiRumah(s), ['ubah', 'Ubah'], ['hapus', 'Hapus']];
     return `<tr data-id="${s.id}" class="${kelasBaris(s)}">
-          ${filter === 'DIHAPUS' ? '' : `<td class="pilih">${s.custom ? '' : `<input type="checkbox" data-tandai ${tandai.has(s.id) ? 'checked' : ''} aria-label="Pilih ${esc(s.nama)}">`}</td>`}<td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || (s.custom ? 'Barang custom' : 'Tanpa SKU'))}</small>${tanda(s)}</td>
+          ${filter === 'DIHAPUS' ? '' : `<td class="pilih">${s.custom ? '' : `<input type="checkbox" data-tandai ${tandai.has(s.id) ? 'checked' : ''} aria-label="Pilih ${esc(s.nama)}">`}</td>`}<td class="nama"><b>${esc(s.nama)}</b><small>${esc([s.sku, s.kode, s.toko].filter(Boolean).join(' · ') || (s.custom ? 'Barang custom' : 'Tanpa SKU'))}</small>${s.custom || filter === 'DIHAPUS' || !rapiSku(s.sku) ? '' : `<button class="polos kode-batang" data-aksi="barcode" aria-label="Barcode ${esc(s.nama)}" title="Lihat dan salin barcode">${IKON_BARCODE}Barcode</button>`}${tanda(s)}</td>
           <td class="tgl">${esc(s.tgl)}</td><td class="num harga">${esc(teksHarga(s.harga))}</td>${selRumah(s)}<td class="num stok">${isiStok(s)}</td>
           ${jual ? `<td class="num jual">${qtyHtml(s.id, pilih.get(s.id), s.nama)}</td>` : ''}
           <td class="aksi">${aksi.map(([a, t]) => `<button class="polos" data-aksi="${a}">${t}</button>`).join('')}</td></tr>`;
@@ -130,7 +130,14 @@
     batas += 50;
     $('#lagi').hidden = tampil.length <= batas;
   }
+  // Daftar baru disaring setelah ketikan berhenti sebentar, supaya ketikan cepat dan scanner tidak tersendat.
+  let jedaCari = 0, cariTampil = '';
+  function terapkanCari() {
+    clearTimeout(jedaCari);
+    if ($('#cari').value !== cariTampil) { batas = 50; renderTabel(); }
+  }
   function renderTabel() {
+    cariTampil = $('#cari').value;
     const pending = Backend.stock().filter(s => !s.tab && s.status === 'PENDING REVIEW').length;
     $('#n-pending').hidden = !pending; $('#n-pending').textContent = pending;
     $$('#filter button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filter));
@@ -165,6 +172,71 @@
     $('#bar').hidden = !pcs || $('#view-stock').hidden;
     $('#bar-teks').textContent = `${pilih.size} barang, ${pcs} pcs`;
     renderTandai();
+  }
+
+  /* ---------- Barcode untuk label, dan scan saat menjual ---------- */
+  const IKON_BARCODE = '<svg viewBox="0 0 20 14" width="20" height="14" fill="currentColor" aria-hidden="true"><path d="M0 0h2v14H0zM3 0h1v14H3zM6 0h3v14H6zM10 0h1v14h-1zM13 0h2v14h-2zM16 0h1v14h-1zM18 0h2v14h-2z"/></svg>';
+  let batang = null; // barcode yang sedang ditampilkan
+  const rapiSku = s => String(s ?? '').trim().toUpperCase(); // sama dengan pencocokan SKU di script
+  function bukaBarcode(id) {
+    const s = byId(id), sku = String(s.sku).trim();
+    try { batang = { sku, kanvas: Barcode.gambar(sku) }; } catch (e) { toast(e.message, true); return; }
+    $('#barcode-nama').textContent = s.nama;
+    $('#barcode-gambar').src = batang.kanvas.toDataURL('image/png'); $('#barcode-gambar').alt = 'Barcode ' + sku;
+    const lebar = Barcode.tampil(sku);
+    $('#barcode-gambar').style.width = lebar + 'px'; $('#dlg-barcode').style.width = `min(${Math.max(580, lebar + 80)}px, calc(100vw - 24px))`;
+    $('#barcode-ukuran').textContent = Barcode.lebar(sku).toLocaleString('id-ID');
+    $('#barcode-info').textContent = ''; bukaDialog('#dlg-barcode'); $('#barcode-salin').focus();
+  }
+  async function salinBarcode() {
+    const info = $('#barcode-info'), err = $('#err-barcode');
+    info.textContent = err.textContent = '';
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((ok, gagal) => batang.kanvas.toBlob(b => b ? ok(b) : gagal(new Error('kosong')), 'image/png')) })]);
+      info.textContent = 'Gambar tersalin. Tempel di label dengan Ctrl + V.';
+    } catch { err.textContent = 'Browser tidak mengizinkan salin gambar. Pakai Simpan gambar.'; }
+  }
+  function simpanBarcode() {
+    const a = document.createElement('a');
+    a.href = batang.kanvas.toDataURL('image/png'); a.download = 'barcode-' + batang.sku.replace(/[^\w.-]+/g, '_') + '.png'; a.click();
+  }
+  function scanDitolak(teks) {
+    const dlg = $('dialog[open]');
+    if (dlg) dlg.querySelector('.err').textContent = teks; else toast(teks, true);
+    if (Backend.setelan().suara !== 'mati') Suara.tolak();
+  }
+  // Satu kali scan sama dengan satu kali menekan + di kolom Terjual.
+  function saatScan(kode, pulihkan, rata, enter) {
+    const el = document.activeElement, dlg = $('dialog[open]');
+    if (el?.type === 'password') return false;
+    const sama = Backend.stock().filter(x => rapiSku(x.sku) === rapiSku(kode)), jual = sama.filter(x => !x.tab && x.status === 'PUBLISH');
+    const s = jual[0] || sama.find(x => !x.tab) || sama[0];
+    // Di isian teks, misalnya SKU barang baru atau pencarian di menu lain, scanner dipakai untuk mengetik. Enter-nya saja yang ditahan.
+    const teks = el?.matches('textarea,input:not([inputmode=numeric],[type=radio],[type=checkbox],[type=date])');
+    if (!teks && !dlg && !$('#view-setelan').hidden && !$('#isi-setelan').hidden) {
+      $('#scan-hasil').textContent = !Barcode.wajar(kode, rata, enter, !!s) ? `Terbaca ${kode}, tetapi terlalu lambat untuk dikenali sebagai scan. Scan barcode HID-Fast di buku panduan scanner, lalu coba lagi.` : s ? `Terbaca ${kode}: ${s.nama}. Scanner siap dipakai.` : `Scanner tersambung dan membaca ${kode}, tetapi belum ada barang dengan SKU itu.`;
+      return true;
+    }
+    if (!Barcode.wajar(kode, rata, enter, !!s)) return false;
+    if (teks && (dlg || !s || $('#view-stock').hidden)) return true;
+    pulihkan(); terapkanCari();
+    const tolak = sibuk ? 'Masih menyimpan. Scan lagi setelah selesai.'
+      : dlg && dlg.id !== 'dlg-tinjau' ? 'Scan belum masuk. Selesaikan atau tutup jendela ini, lalu scan lagi.'
+      : !s ? `SKU ${kode} tidak ada di Stock. Bila barangnya baru ditambahkan, tekan Muat ulang.`
+      : jual.length > 1 ? `SKU ${kode} dipakai ${jual.length} barang. Cari di daftar dan isi jumlahnya sendiri, lalu minta admin membedakan SKU-nya.`
+      : s.tab ? `${s.nama} masih di Stok Custom. Pindahkan dulu ke Stock.`
+      : s.status === 'PENDING REVIEW' ? `${s.nama} belum bisa dijual, masih menunggu review admin.`
+      : s.status !== 'PUBLISH' ? `${s.nama} sudah dihapus dari Stock.` : '';
+    if (tolak) { scanDitolak(tolak); return true; }
+    if ($('#view-stock').hidden) buka('stock');
+    if (filter !== 'PUBLISH') { tandai.clear(); filter = 'PUBLISH'; batas = 50; renderTabel(); }
+    const q = (pilih.get(s.id) || 0) + 1, sisa = nilai(s.stok) - q;
+    ubahPilih(s.id, q);
+    const tr = $(`#tabel tr[data-id="${s.id}"]`);
+    if (tr) { tr.querySelector('.qty input').value = q; if (!dlg) tr.scrollIntoView({ block: 'center' }); }
+    if (dlg) { if (el?.id === 'total') el.blur(); $('#err-tinjau').textContent = ''; renderTinjau(); $(`#tinjau-list [data-buang="${s.id}"]`).scrollIntoView({ block: 'nearest' }); }
+    else toast(`${s.nama}: terjual ${q}. ` + (sisa < 0 ? 'Melebihi stok toko yang tercatat.' : `Sisa stok toko ${sisa}.`));
+    return true;
   }
 
   /* ---------- Aksi cepat untuk barang yang dicentang ---------- */
@@ -892,8 +964,8 @@
     $('#dlg-note').addEventListener('close', () => { if (!sibuk && $('#err-note').textContent) muatNotes(); }); // ditolak karena catatannya berubah
     $('#btn-muat').onclick = () => Backend.terhubung() ? muat(true) : buka('setelan');
 
-    $('#cari').oninput = () => { batas = 50; renderTabel(); };
-    $('#cari').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#tabel .qty input')?.select(); } };
+    $('#cari').oninput = () => { clearTimeout(jedaCari); jedaCari = setTimeout(terapkanCari, 120); };
+    $('#cari').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); terapkanCari(); $('#tabel .qty input')?.select(); } };
     $('#filter').onclick = e => { const b = e.target.closest('button'); if (b) { if (filter !== b.dataset.f) tandai.clear(); filter = b.dataset.f; batas = 50; renderTabel(); } };
     const pengamat = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
@@ -914,6 +986,7 @@
     const klikAksi = e => {
       const a = e.target.dataset.aksi; if (!a) return;
       const id = e.target.closest('tr').dataset.id;
+      if (a === 'barcode') { bukaBarcode(id); return; }
       if (a === 'revisi') { isiCustom(custom.get(id)); $('#c-nama').select(); return; }
       if (a === 'rumah') bukaRumah(id); else if (a === 'ubah' || a === 'pindah') bukaBarang(id, a); else bukaStatus(id, a);
     };
@@ -1009,6 +1082,9 @@
     $('#form-masuk').onsubmit = simpanMasuk;
     $('#dlg-masuk').addEventListener('close', () => { if (!sibuk && $('#err-masuk').textContent) muatMasuk(); }); // ditolak karena daftar berubah
     $('#btn-salin').onclick = salinScript;
+    $('#barcode-salin').onclick = salinBarcode;
+    $('#barcode-simpan').onclick = simpanBarcode;
+    Barcode.pasang(saatScan);
 
     // Ambil perubahan dari komputer lain dan persetujuan admin tanpa perlu ditekan.
     // Ditunda selama karyawan sedang mengisi, tetapi paling lama 2 menit sejak ketikan terakhir.

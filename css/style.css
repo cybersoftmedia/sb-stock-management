@@ -358,3 +358,12 @@ body:has(#bar-cepat:not([hidden])) main { padding-bottom: calc(var(--dock, 0px) 
   #view-masuk .cari { grid-column: 1 / -1; }
   #view-masuk .toolbar > button { white-space: normal; padding-inline: 8px; }
 }
+
+/* Barcode dan scan */
+.nama .kode-batang { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; margin: 0 -7px; font-size: 13px; border-radius: 6px; vertical-align: middle; }
+.kode-batang svg { pointer-events: none; }
+.barcode-bingkai { border: 1px solid var(--line); border-radius: var(--r); padding: 14px 4px; text-align: center; background: #fff; }
+.barcode-bingkai img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.berhasil { color: #14653a; font-weight: 600; } .berhasil:empty { display: none; }
+.scan-hasil { background: var(--blue-l); border-radius: 8px; padding: 10px 13px; overflow-wrap: anywhere; }
+#toast.salah { background: var(--red); }

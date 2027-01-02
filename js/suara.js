@@ -70,6 +70,10 @@
     else if (konteks?.state !== 'running') nyala().catch(() => {});
   }, true);
   window.Suara = {
+    /* Nada rendah singkat saat scan ditolak. Tidak menghentikan suara notifikasi. */
+    async tolak() {
+      try { if (await nyala()) { geser = 0; nada(konteks, konteks.destination, 'square', 240, 180, 0, 0.35, 0.25); } } catch (e) { console.warn('Suara tidak bisa diputar', e); }
+    },
     berhenti() { saluran?.disconnect(); saluran = null; },
     /* mulai dipanggil tepat sebelum berbunyi; mengembalikan false berarti batal. Hasilnya false bila masih ditahan browser. */
     async bunyikan(jenis, mulai) {

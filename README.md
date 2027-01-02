@@ -21,6 +21,12 @@ Centang beberapa barang di menu **Stock**, lalu pilih **Tambah Luna** atau **Upd
 
 **TAMBAH LUNA** berarti barang sudah diinput ke Luna POS. **UPDATE LUNA** berarti perubahan terakhirnya sudah diperbarui di Luna POS. Status ini otomatis kembali Belum bila nama, SKU, kode, atau harga berubah, atau stok toko bertambah.
 
+## Barcode dan scanner
+
+Setiap barang di menu **Stock** yang SKU-nya terisi punya barcode berisi **SKU** itu. Tekan **Barcode** di samping SKU, pilih **Salin gambar**, lalu tempel di label. Bila SKU diganti, cetak ulang labelnya, karena label lama tidak akan dikenali lagi.
+
+Satu kali scan menambah **Terjual** sebanyak 1, sama seperti menekan **+**. Barang baru tersimpan setelah **Periksa dan simpan**. Cara memasang dan mencoba scanner ada di **Pengaturan › Barcode scanner**.
+
 ## Barang Kosong
 
 Menu **Barang Kosong** hanya menampilkan isi tab dengan nama yang sama. Status dibeli atau belum diubah di kolom **SUDAH BELI** pada spreadsheet, dan barisnya otomatis kuning bila sudah dibeli. **SARAN ORDER** terisi sendiri dari **STOK MINIMAL** di tab Stock dikurangi stok rumah dan stok toko saat ini, dan hanya sebagai rekomendasi.
