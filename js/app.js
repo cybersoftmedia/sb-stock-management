@@ -29,7 +29,7 @@
   /* ---------- Alat bersama ---------- */
   function toast(t, salah) {
     const el = $('#toast'); el.textContent = t; el.className = salah ? 'salah' : ''; el.hidden = false;
-    clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3500);
+    clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, salah ? 7000 : 3500);
   }
   function sync(t, jalan) { $('#sync').textContent = t; $('#sync').className = jalan ? 'busy' : ''; }
 
@@ -217,8 +217,12 @@
       $('#scan-hasil').textContent = !Barcode.wajar(kode, rata, enter, !!s) ? `Terbaca ${kode}, tetapi terlalu lambat untuk dikenali sebagai scan. Scan barcode HID-Fast di buku panduan scanner, lalu coba lagi.` : s ? `Terbaca ${kode}: ${s.nama}. Scanner siap dipakai.` : `Scanner tersambung dan membaca ${kode}, tetapi belum ada barang dengan SKU itu.`;
       return true;
     }
-    if (!Barcode.wajar(kode, rata, enter, !!s)) return false;
-    if (teks && (dlg || !s || $('#view-stock').hidden)) return true;
+    // Scanner lambat dengan kode yang tidak cocok dengan barang mana pun juga dianggap scan, supaya pesannya tetap muncul.
+    const asing = !s && !Backend.stock().some(x => `${x.nama} ${x.sku} ${x.kode}`.toLowerCase().includes(kode.toLowerCase()));
+    // Di luar isian tidak ada yang mengetik, dan deretan angka panjang pasti barcode, jadi scanner yang sangat lambat pun diterima.
+    const pasti = enter && (el?.id === 'cari' ? /^\d{8,}$/.test(kode) : kode.length > 3 && !el?.matches('textarea,select,input:not([type=radio],[type=checkbox])'));
+    if (!pasti && !Barcode.wajar(kode, rata, enter, !!s || asing)) return false;
+    if (teks && (dlg || $('#view-stock').hidden)) return true;
     pulihkan(); terapkanCari();
     const tolak = sibuk ? 'Masih menyimpan. Scan lagi setelah selesai.'
       : dlg && dlg.id !== 'dlg-tinjau' ? 'Scan belum masuk. Selesaikan atau tutup jendela ini, lalu scan lagi.'
@@ -966,6 +970,7 @@
 
     $('#cari').oninput = () => { clearTimeout(jedaCari); jedaCari = setTimeout(terapkanCari, 120); };
     $('#cari').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); terapkanCari(); $('#tabel .qty input')?.select(); } };
+    $('#btn-scan').onclick = () => { $('#cari').focus(); toast('Siap. Arahkan scanner ke barcode barang, lalu tekan tombolnya.'); };
     $('#filter').onclick = e => { const b = e.target.closest('button'); if (b) { if (filter !== b.dataset.f) tandai.clear(); filter = b.dataset.f; batas = 50; renderTabel(); } };
     const pengamat = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;

@@ -61,12 +61,13 @@
     }
     window.addEventListener('keydown', e => {
       const t = e.timeStamp;
-      if (e.key === 'Shift' || e.key === 'CapsLock') return;
+      if (['Shift', 'CapsLock', 'NumLock'].includes(e.key)) return; // ditekan sebagian scanner di sela huruf
       if (e.key === 'Enter' || e.key === 'Tab') {
         const terpakai = isi && t - akhir <= HENTI ? selesai(true) : false;
         // Enter tidak boleh sampai ke tombol atau formulir yang sedang aktif.
         if (terpakai || t < telan) { e.preventDefault(); e.stopImmediatePropagation(); }
-        telan = 0; ulang();
+        // Sebagian scanner mengirim Enter dua kali. Yang kedua tidak boleh menyimpan penjualan di popup yang terbuka.
+        telan = terpakai ? t + 300 : t < telan ? telan : 0; ulang();
         return;
       }
       if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) { ulang(); return; }

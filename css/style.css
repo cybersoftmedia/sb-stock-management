@@ -229,7 +229,7 @@ input[type=date] { min-height: 42px; }
 @media (forced-colors: active) { select { -webkit-appearance: auto; appearance: auto; padding-right: 12px; background-image: none; } }
 @media (max-width: 700px) {
   #view-riwayat .toolbar, #view-stock .toolbar { display: grid; grid-template-columns: 1fr 1fr; }
-  #view-stock #cari, #view-stock .seg, #view-stock #btn-tambah { grid-column: 1 / -1; order: 0; }
+  #view-stock #cari-wrap, #view-stock .seg, #view-stock #btn-tambah { grid-column: 1 / -1; order: 0; }
   #view-riwayat .toolbar > label, #view-stock .toolbar > label { display: grid; gap: 4px; font-size: 13px; }
   #view-riwayat .toolbar select, #view-riwayat .toolbar input, #view-stock .toolbar select { width: 100%; max-width: none; font-size: 15px; }
 }
@@ -305,7 +305,7 @@ body:has(#bar-cepat:not([hidden])) main { padding-bottom: calc(var(--dock, 0px) 
 .tanda-grup .tanda { margin: 0; white-space: nowrap; }
 /* Stock: pencarian dan Tambah barang di baris pertama, status dan filter di baris kedua. */
 @media (min-width: 701px) {
-  #view-stock #cari { flex: 1 1 calc(100% - 180px); }
+  #view-stock #cari-wrap { flex: 1 1 calc(100% - 180px); }
   #view-stock .toolbar > .seg, #view-stock .toolbar > label, #f-reset { order: 1; }
 }
 @media (min-width: 701px) and (max-width: 1160px) {
@@ -367,3 +367,6 @@ body:has(#bar-cepat:not([hidden])) main { padding-bottom: calc(var(--dock, 0px) 
 .berhasil { color: #14653a; font-weight: 600; } .berhasil:empty { display: none; }
 .scan-hasil { background: var(--blue-l); border-radius: 8px; padding: 10px 13px; overflow-wrap: anywhere; }
 #toast.salah { background: var(--red); }
+#cari-wrap { position: relative; min-width: 0; }
+#cari { display: block; width: 100%; padding-right: 56px; text-overflow: ellipsis; }
+#btn-scan { position: absolute; top: 0; right: 0; bottom: 0; width: 50px; padding: 0; display: grid; place-items: center; }

@@ -1,18 +1,47 @@
 {
-  "versi": "1.13.2",
+  "versi": "1.13.5",
   "script": 19,
   "berkas": {
-    "index.html": "66764a674eb94f7db01154f7722c503c04bd0ababfe6ecca8cfbe974b646a17d",
-    "css/style.css": "13a999ff9672eaf95877fd3384fb33f555927f185f40021071c59c36c542e1f6",
-    "js/app.js": "d8b97f4c1d7a20a909ef9d15a9e31abca1b0bce29dc0d19964cb42a9754f55b1",
+    "index.html": "ec03996eba1d85068404dfa64d6646f82f0831e52a741abb640980da67ea0f27",
+    "css/style.css": "c18830cdcc54c7a457f897f657199cb1d809116c70807673ea8d9a76aeb2602c",
+    "js/app.js": "3c33d508c3eb73faec5eee3dfffdb1ef3e0ca025cdafdbb7f52aaf3c11c800e4",
     "js/apps-script.js": "5d6eb14fffec63c330b9d70a44a89a0f233d63c2119330c3da1723a814b89316",
     "js/backend.js": "8bbfcbff7666efcc936adf25b71fa736888942245b5a6198a663f986a5587ed6",
-    "js/barcode.js": "dc8e4c3d1a76d9a722a872b2e8ad05a2bc5813a79c4f0199c829b599c310c431",
+    "js/barcode.js": "ed2ae2db8c02c06c72ca5ffe32adea9c1eade1b1adca337b0c97736e6570d0a4",
     "js/pembaruan.js": "36a2be6331babe1290b2a0fcd2164d1f79336c1d8e4a088f4dbf0778f5129e45",
     "js/suara.js": "0fd6cebb9ede78acfc2bb9c8ff48017642d1fe2af6470f30f1c72d5abf4e8dfb",
-    "js/versi.js": "6eb82b434700374315830c6a60fa4846873d9d5f75c9caceb0b77c28ee1b17bf"
+    "js/versi.js": "7a6027c5228e26c6c9f7469c1e27de60969605648bb7a89529c841b7d46dd24a"
   },
   "riwayat": [
+    {
+      "versi": "1.13.5",
+      "tanggal": "2027-01-02",
+      "catatan": [
+        "Scan: pesan merah bila barcode tidak dikenal, dan mendukung lebih banyak jenis scanner",
+        "Scan di popup Periksa tidak lagi bisa menyimpan penjualan sendiri bila scanner mengirim Enter dua kali",
+        "Ikon scan di kotak pencarian, dan barcode SKU panjang tampil tajam"
+      ]
+    },
+    {
+      "versi": "1.13.4",
+      "tanggal": "2027-01-02",
+      "catatan": [
+        "Barcode SKU untuk setiap barang di Stock, bisa disalin ke label",
+        "Scan barcode menambah Terjual 1, sama seperti menekan +, termasuk untuk scanner Bluetooth yang lambat",
+        "Ikon scan di kotak pencarian, dan pesan merah bila barcode tidak dikenal",
+        "Panduan dan tes barcode scanner di Pengaturan"
+      ]
+    },
+    {
+      "versi": "1.13.3",
+      "tanggal": "2027-01-02",
+      "catatan": [
+        "Barcode SKU untuk setiap barang di Stock, bisa disalin ke label",
+        "Scan barcode menambah Terjual 1, sama seperti menekan +, termasuk untuk scanner Bluetooth yang lambat",
+        "Ikon scan di kotak pencarian Stock",
+        "Panduan dan tes barcode scanner di Pengaturan"
+      ]
+    },
     {
       "versi": "1.13.2",
       "tanggal": "2027-01-02",

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SB Stock</title>
-<link rel="stylesheet" href="css/style.css?v=1.13.2">
+<link rel="stylesheet" href="css/style.css?v=1.13.5">
 </head>
 <body>
 <div class="atas">
@@ -27,7 +27,7 @@
 <main>
   <section id="view-stock">
     <div class="toolbar">
-      <input id="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, atau kode" aria-label="Cari barang">
+      <div id="cari-wrap"><input id="cari" type="search" autocomplete="off" placeholder="Cari nama, SKU, kode, atau scan barcode" aria-label="Cari barang atau scan barcode"><button type="button" id="btn-scan" class="polos" aria-label="Scan barcode" title="Scan barcode"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7.5 8v8M11 8v8M13.5 8v8M17 8v8"/></svg></button></div>
       <div id="filter" class="seg" role="group" aria-label="Status barang">
         <button data-f="PUBLISH">Publish</button><button data-f="PENDING REVIEW">Pending review <span id="n-pending" class="count" hidden></span></button><button data-f="DIHAPUS">Dihapus</button>
       </div>
@@ -367,12 +367,12 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="js/apps-script.js?v=1.13.2"></script>
-<script src="js/versi.js?v=1.13.2"></script>
-<script src="js/pembaruan.js?v=1.13.2"></script>
-<script src="js/backend.js?v=1.13.2"></script>
-<script src="js/suara.js?v=1.13.2"></script>
-<script src="js/barcode.js?v=1.13.2"></script>
-<script src="js/app.js?v=1.13.2"></script>
+<script src="js/apps-script.js?v=1.13.5"></script>
+<script src="js/versi.js?v=1.13.5"></script>
+<script src="js/pembaruan.js?v=1.13.5"></script>
+<script src="js/backend.js?v=1.13.5"></script>
+<script src="js/suara.js?v=1.13.5"></script>
+<script src="js/barcode.js?v=1.13.5"></script>
+<script src="js/app.js?v=1.13.5"></script>
 </body>
 </html>
